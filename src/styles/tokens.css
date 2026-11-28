@@ -1,0 +1,177 @@
+/* デザイントークン（ui-design.md 3章）
+   色・文字・余白はここからだけ使う。
+   チームの色（青・橙）以外の色を足さない。 */
+:root {
+  color-scheme: light dark;
+
+  /* チーム（PoC と同じ値） */
+  --team-a: #378ADD;
+  --team-b: #D85A30;
+
+  /* 明るい画面（PoC の配色を引き継ぐ） */
+  --bg: #F5F4F0;
+  --surface: #FFFFFF;
+  --surface-2: #ECEAE4;
+  --text: #2C2C2A;
+  --text-sub: #5F5E5A;
+  --line: rgba(44, 44, 42, 0.14);
+  --glass: rgba(255, 255, 255, 0.78);
+  --cell-empty: rgba(44, 44, 42, 0.06);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+
+  /* 文字 */
+  --font-num: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-body: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --size-display: 56px;
+  --size-title: 28px;
+  --size-head: 20px;
+  --size-body: 16px;
+  --size-caption: 13px;
+
+  /* 形 */
+  --radius-sheet: 22px;
+  --radius-control: 14px;
+  --radius-chip: 999px;
+  --tap: 48px;
+  --gap: 12px;
+
+  /* 動き */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --t-fast: 160ms;
+  --t-base: 280ms;
+  --t-slow: 600ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B0F14;
+    --surface: #151B23;
+    --surface-2: #1E2630;
+    --text: #F2F5F8;
+    --text-sub: #8B97A6;
+    --line: rgba(255, 255, 255, 0.10);
+    --glass: rgba(21, 27, 35, 0.72);
+    --cell-empty: rgba(255, 255, 255, 0.07);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* 共通リセット */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--size-body);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font-family: inherit;
+  font-size: var(--size-body);
+  cursor: pointer;
+  touch-action: manipulation;
+  border: none;
+  background: none;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea {
+  font-family: inherit;
+  font-size: var(--size-body);
+}
+
+/* 数字用フォント */
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ガラス効果（地図の上に浮かせる部品） */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* 主ボタン */
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--tap);
+  height: 56px;
+  border-radius: var(--radius-chip);
+  font-size: var(--size-body);
+  font-weight: 600;
+  color: #fff;
+  touch-action: manipulation;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+.btn-primary:active { opacity: 0.75; }
+
+/* 副ボタン（テキストのみ） */
+.btn-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 var(--gap);
+  border-radius: var(--radius-chip);
+  color: var(--text-sub);
+  font-size: var(--size-body);
+  touch-action: manipulation;
+}
+
+/* 下から出るシート */
+.sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow);
+  transform: translateY(100%);
+  transition: transform var(--t-base) var(--ease-out);
+  z-index: 100;
+  overflow: hidden;
+  max-height: 100dvh;
+  /* 下端のセーフエリアを確保 */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sheet.open { transform: translateY(0); }
+
+/* シートのオーバーレイ */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  z-index: 99;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-base) var(--ease-out);
+}
+.sheet-overlay.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 取れるマスの明滅アニメーション */
+@keyframes claimable-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
