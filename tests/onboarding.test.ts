@@ -36,6 +36,9 @@ function makeState(cellCount: Record<string, number>): GameState {
     history: [],
     invalidMoves: [],
     memberStats: {},
+    // #54 で GameState に追加された必須フィールド。この言葉テストは cellCount しか
+    // 使わないため空でよい（追従マージで両方の変更を残すために足す）。
+    perLog: {},
   };
 }
 

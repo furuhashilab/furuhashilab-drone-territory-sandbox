@@ -73,23 +73,46 @@
 .stripe-a { background: var(--team-a); }
 .stripe-b { background: var(--team-b); }
 
-.team-scores {
+.stripe-none { flex: 1; background: var(--surface-2); }
+
+.status-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 6px 16px;
+  align-items: flex-start;
+  padding: 8px 16px 6px;
+  gap: 8px;
 }
-.score-a, .score-b {
+.score {
   font-size: var(--size-caption);
   color: var(--text-sub);
   line-height: 1.4;
 }
-.score-a .score-cells, .score-b .score-cells {
+.score-b { text-align: right; }
+.score .score-cells {
   font-size: var(--size-head);
   color: var(--text);
   font-family: var(--font-num);
+  font-weight: 600;
 }
-.score-sep { width: 1px; height: 24px; background: var(--line); }
+.status-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  min-width: 0;
+}
+.season-text { font-size: var(--size-caption); color: var(--text-sub); white-space: nowrap; }
+.me-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--size-caption);
+  font-weight: 600;
+  max-width: 140px;
+}
+.me-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .demo-label {
   text-align: center;
@@ -297,8 +320,7 @@
   border-bottom-color: var(--text);
 }
 
-/* ---- 登録シート ---- */
-.register-sheet { max-height: 92dvh; }
+/* ---- 登録画面（ファイル選択の共通部品） ---- */
 
 /* HTTPS でないときのファイル選択警告 */
 .https-warning {
@@ -357,67 +379,6 @@
   margin-bottom: 12px;
 }
 
-.confirm-body { display: flex; flex-direction: column; gap: 16px; }
-.confirm-log-row {
-  padding: 16px;
-  background: var(--surface-2);
-  border-radius: var(--radius-control);
-}
-.confirm-log-date { font-size: var(--size-caption); color: var(--text-sub); }
-.confirm-log-aircraft { font-size: var(--size-caption); color: var(--text-sub); margin-top: 2px; }
-.confirm-log-label { font-size: var(--size-caption); color: var(--text-sub); margin-top: -4px; }
-.confirm-log-stats {
-  display: flex;
-  gap: 16px;
-  font-size: var(--size-caption);
-  color: var(--text-sub);
-  margin: 4px 0 8px;
-}
-.confirm-log-duration {
-  font-size: var(--size-display);
-  font-family: var(--font-num);
-  line-height: 1.1;
-  margin: 4px 0 8px;
-}
-.confirm-breakdown { margin-top: 8px; }
-.breakdown-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--size-caption);
-  padding: 2px 0;
-  color: var(--text-sub);
-}
-.breakdown-row.total {
-  font-size: var(--size-body);
-  font-weight: 600;
-  color: var(--text);
-  padding-top: 8px;
-}
-.breakdown-sep { height: 1px; background: var(--line); margin: 4px 0; }
-.team-color { color: var(--team-a); }
-.warning-text { font-size: var(--size-caption); color: var(--text-sub); margin: 2px 0; }
-.cap-note { font-size: var(--size-caption); color: var(--text-sub); margin: 2px 0; }
-.register-block { font-size: var(--size-body); font-weight: 600; margin: 8px 0; }
-
-.done-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 40px 20px;
-}
-.done-points {
-  font-size: 80px;
-  font-family: var(--font-num);
-  line-height: 1;
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-}
-.done-unit { font-size: 32px; margin-bottom: 8px; }
-.done-team-total { font-size: var(--size-body); color: var(--text-sub); }
-.go-claim-btn { max-width: 280px; }
-
 /* ---- マスのシート ---- */
 .cell-sheet { max-height: 240px; }
 .cell-sheet-inner { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -425,56 +386,6 @@
 .cell-room { font-size: var(--size-caption); color: var(--text-sub); }
 .cell-status { font-size: var(--size-body); font-weight: 600; }
 .cell-status.warn { color: var(--text-sub); }
-
-/* ---- 戦績シート ---- */
-.stats-sheet { max-height: 70dvh; }
-.stats-body { overflow-y: auto; }
-
-.stats-section { margin-bottom: 20px; }
-.stats-label { font-size: var(--size-caption); color: var(--text-sub); }
-.stats-display { font-size: 48px; font-family: var(--font-num); line-height: 1.1; }
-.stats-display .unit { font-size: var(--size-head); }
-.daily-cap-bar {
-  height: 4px;
-  background: var(--surface-2);
-  border-radius: 2px;
-  overflow: hidden;
-  margin: 4px 0;
-}
-.daily-cap-fill { height: 100%; border-radius: 2px; transition: width var(--t-slow) var(--ease-out); }
-.stats-logs { display: flex; flex-direction: column; gap: 4px; }
-.stats-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--size-caption);
-  color: var(--text-sub);
-}
-
-.team-stats { display: flex; flex-direction: column; gap: 8px; }
-.team-row { display: flex; align-items: center; gap: 8px; }
-.team-name { width: 60px; font-size: var(--size-caption); font-weight: 600; }
-.team-bar-wrap { flex: 1; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
-.team-bar { height: 100%; border-radius: 4px; transition: width var(--t-slow) var(--ease-out); }
-.team-min { width: 36px; text-align: right; font-size: var(--size-caption); color: var(--text-sub); }
-
-.history-list { display: flex; flex-direction: column; gap: 8px; }
-.history-row {
-  display: grid;
-  grid-template-columns: 60px 1fr auto;
-  grid-template-rows: auto auto;
-  gap: 2px 8px;
-  font-size: var(--size-caption);
-  color: var(--text-sub);
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.history-name { font-weight: 600; grid-column: 1; }
-.history-when { grid-column: 2; }
-.history-note { grid-column: 1 / 3; color: var(--text-sub); }
-.history-delta { grid-column: 3; grid-row: 1 / 3; align-self: center; font-weight: 600; }
-.history-delta.positive { color: var(--team-a); }
-.history-delta.negative { color: var(--team-b); }
-.empty { color: var(--text-sub); font-size: var(--size-caption); text-align: center; padding: 24px; }
 
 /* ---- メニューシート ---- */
 .menu-sheet { max-height: 85dvh; }
@@ -503,3 +414,349 @@
   padding: 4px 0;
 }
 .menu-row label { font-size: var(--size-caption); color: var(--text-sub); }
+
+/* ============================================================
+   マス目盤面（GridBoard）— 地図を使わない盤面
+   ============================================================ */
+.grid-board {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+}
+/* 24px でも収まらないときだけ、指で動かせるようにする（拡大縮小はしない） */
+.grid-board.pannable {
+  overflow: auto;
+  align-items: start;
+  justify-content: start;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.grid-board-inner {
+  position: relative;
+  flex-shrink: 0;
+  /* 盤面全体の外枠 */
+  box-shadow: 0 0 0 2px var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.grid-cell {
+  position: absolute;
+  box-sizing: border-box;
+  /* マスの区切り（背景色の細い線） */
+  box-shadow: inset 0 0 0 1px var(--bg);
+  background: var(--cell-empty);
+}
+/* 取れるマス：自チームの色をうすく見せてゆっくり光らせる（取ったマスと区別がつく）。
+   reduced-motion では tokens.css が animation を止めるので、base の opacity が残る。 */
+.grid-cell.claimable {
+  opacity: 0.5;
+  animation: grid-claim-pulse 1.6s ease-in-out infinite;
+  box-shadow: inset 0 0 0 1px var(--bg), inset 0 0 0 2px var(--surface);
+}
+@keyframes grid-claim-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.25; } }
+.grid-cell.selected {
+  box-shadow: inset 0 0 0 1px var(--bg), inset 0 0 0 3px var(--text);
+  z-index: 3;
+}
+/* 基地（初期マス）の印 */
+.grid-base-mark {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 36%; height: 36%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  opacity: 0.85;
+}
+.grid-cell { z-index: 2; }
+/* 部屋の境界（太い線）と部屋名 */
+.grid-room {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--text-sub);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.grid-room-label {
+  color: var(--text);
+  background: var(--glass);
+  padding: 1px 5px;
+  border-radius: var(--radius-chip);
+  font-weight: 600;
+  line-height: 1.1;
+  max-width: 96%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* ============================================================
+   登録画面（register）
+   ============================================================ */
+.register-screen, .stats-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+.reg-backdrop, .stats-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 24, 30, 0.32);
+  opacity: 0;
+  transition: opacity var(--t-base) var(--ease-out);
+}
+.register-screen.open .reg-backdrop,
+.stats-screen.open .stats-backdrop { opacity: 1; }
+
+.reg-sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 0; top: 64px;
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform var(--t-base) var(--ease-out);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.register-screen.open .reg-sheet { transform: translateY(0); }
+
+.reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 20px 8px;
+  flex-shrink: 0;
+}
+.reg-title { font-size: var(--size-head); font-weight: 600; }
+.reg-header-text { margin: 0; font-size: var(--size-caption); color: var(--text-sub); }
+.reg-body {
+  overflow-y: auto;
+  padding: 8px 20px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+.reg-rich-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.reg-card { padding: 16px; border-radius: 18px; }
+.reg-you { background: var(--surface-2); display: flex; flex-direction: column; gap: 14px; }
+.reg-card-title {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--size-caption); font-weight: 700; color: var(--text-sub);
+}
+.reg-duration-row { display: flex; align-items: flex-end; justify-content: space-between; }
+.reg-duration { font-size: 64px; line-height: 0.95; font-weight: 600; }
+.reg-duration-label { font-size: var(--size-caption); color: var(--text-sub); padding-bottom: 6px; }
+
+.reg-progress { display: flex; flex-direction: column; gap: 6px; }
+.reg-progress-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: var(--size-caption); color: var(--text-sub);
+}
+.reg-progress-head b { color: var(--text); font-size: var(--size-head); }
+.reg-bar { position: relative; height: 10px; border-radius: var(--radius-chip); background: var(--line); overflow: hidden; }
+.reg-bar-new, .reg-bar-before {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  border-radius: var(--radius-chip);
+}
+.reg-bar-new.grown { transition: width var(--t-slow) var(--ease-out); }
+.reg-milestone { display: flex; justify-content: space-between; font-size: var(--size-caption); color: var(--text-sub); }
+.reg-milestone b { color: var(--text); }
+.reg-badge { display: flex; align-items: center; gap: 8px; font-size: var(--size-caption); font-weight: 700; }
+
+.reg-arrow {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: var(--size-caption); color: var(--text-sub);
+}
+.reg-team { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reg-team-left { display: flex; flex-direction: column; gap: 2px; }
+.reg-team-name { font-size: var(--size-caption); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.reg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.reg-earned { font-size: 36px; line-height: 1.05; font-weight: 700; }
+.reg-earned-unit { font-size: 18px; }
+.reg-earned-sub { font-size: var(--size-caption); color: var(--text-sub); }
+.reg-team-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: var(--size-caption); color: var(--text-sub); }
+.reg-team-right b { color: var(--text); font-weight: 700; }
+
+.reg-invalids {
+  padding: 10px 12px; border-radius: var(--radius-control);
+  background: var(--surface-2); font-size: var(--size-caption); color: var(--text-sub);
+}
+.reg-invalids p { margin: 2px 0; }
+
+.reg-actions { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
+.reg-done-label {
+  align-self: center; display: flex; align-items: center; gap: 6px;
+  margin-bottom: 6px; font-size: var(--size-body); font-weight: 700;
+}
+.reg-done-label svg { animation: reg-pop 0.45s var(--ease-spring) both; }
+@keyframes reg-pop { from { transform: scale(0.6); opacity: 0; } }
+
+/* ============================================================
+   戦績（stats）3タブ
+   ============================================================ */
+.stats-sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 0; top: 56px;
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform var(--t-base) var(--ease-out);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+}
+.stats-screen.open .stats-sheet { transform: translateY(0); }
+.stats-sheet-grip {
+  width: 36px; height: 4px; border-radius: 2px;
+  background: var(--line); margin: 8px auto 0;
+  flex-shrink: 0;
+}
+.stats-tabs {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.stats-tab {
+  flex: 1;
+  height: 52px;
+  font-size: var(--size-body);
+  color: var(--text-sub);
+  border-bottom: 3px solid transparent;
+  touch-action: manipulation;
+}
+.stats-tab.active { color: var(--text); font-weight: 700; border-bottom-color: var(--text); }
+.stats-close {
+  width: 40px; height: 40px; margin: 0 8px;
+  flex-shrink: 0;
+}
+.stats-body {
+  overflow-y: auto;
+  padding: 20px 20px 32px;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.stats-section { display: flex; flex-direction: column; gap: 8px; }
+.stats-label { font-size: var(--size-caption); color: var(--text-sub); }
+.stats-big { font-size: 44px; line-height: 1.1; font-weight: 700; }
+.stats-sub { font-size: var(--size-caption); color: var(--text-sub); }
+.stats-h2 { margin: 0; font-size: var(--size-body); font-weight: 700; }
+.stats-head-row { display: flex; justify-content: space-between; align-items: baseline; }
+
+.stats-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stats-tile {
+  padding: 12px; border-radius: var(--radius-control); background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.stats-tile-label { font-size: var(--size-caption); color: var(--text-sub); }
+.stats-tile-val { font-size: 22px; font-weight: 700; }
+
+.stats-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: 48px 16px; color: var(--text-sub); text-align: center;
+}
+.stats-empty-btn { max-width: 240px; background: var(--team-a); }
+
+/* 草カレンダー */
+.grass-legend { display: flex; align-items: center; gap: 4px; font-size: var(--size-caption); color: var(--text-sub); }
+.grass-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.grass-wrap { display: flex; gap: 18px; align-items: flex-end; }
+.grass-dow { display: grid; grid-template-columns: repeat(7, 24px); gap: 5px; font-size: 11px; color: var(--text-sub); text-align: center; margin-bottom: 5px; }
+.grass-grid { display: grid; grid-template-columns: repeat(7, 24px); gap: 5px; }
+.grass-cell { width: 24px; height: 24px; border-radius: 5px; box-sizing: border-box; }
+.grass-l0, .grass-cell.grass-l0 { background: var(--surface-2); }
+.grass-l1, .grass-cell.grass-l1 { background: color-mix(in srgb, var(--team-a) 28%, var(--surface-2)); }
+.grass-l2, .grass-cell.grass-l2 { background: color-mix(in srgb, var(--team-a) 58%, var(--surface-2)); }
+.grass-l3, .grass-cell.grass-l3 { background: var(--team-a); }
+.grass-cell.grass-future { background: transparent; border: 1px dashed var(--line); }
+.grass-cell.grass-today { outline: 2px solid var(--text); outline-offset: 2px; }
+.grass-side { display: flex; flex-direction: column; gap: 6px; font-size: var(--size-caption); color: var(--text-sub); padding-bottom: 2px; }
+.grass-side b { color: var(--text); }
+
+/* 最近のフライト */
+.recent-list { display: flex; flex-direction: column; }
+.recent-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--size-body);
+}
+.recent-row:last-child { border-bottom: none; }
+.recent-dur { text-align: right; font-weight: 600; }
+.recent-cap { display: block; font-size: var(--size-caption); color: var(--text-sub); font-weight: 400; }
+
+/* チームタブ */
+.team-week { display: flex; flex-direction: column; gap: 6px; }
+.team-week-head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--size-body); }
+.team-week-name { font-weight: 700; }
+.team-week-time { font-size: 20px; font-weight: 600; }
+.team-week-bar { height: 12px; border-radius: var(--radius-chip); background: var(--surface-2); overflow: hidden; }
+.team-week-bar > div { height: 100%; border-radius: var(--radius-chip); transition: width var(--t-slow) var(--ease-out); }
+.team-note { margin: 0; font-size: var(--size-caption); line-height: 1.6; color: var(--text-sub); }
+
+.team-members { display: flex; flex-direction: column; }
+.team-member {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr) 56px;
+  align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.team-member-id { display: flex; flex-direction: column; min-width: 0; }
+.team-member-name { font-size: var(--size-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-member-last { font-size: 11px; color: var(--text-sub); }
+.team-member-bar { height: 10px; border-radius: var(--radius-chip); background: var(--surface-2); overflow: hidden; }
+.team-member-bar > div { height: 100%; border-radius: var(--radius-chip); transition: width var(--t-slow) var(--ease-out); }
+.team-member-time { font-family: var(--font-num); font-size: 15px; font-weight: 600; text-align: right; }
+.team-streak {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: var(--radius-control); background: var(--surface-2);
+  font-size: var(--size-caption); line-height: 1.5;
+}
+.team-streak b { font-weight: 700; }
+
+/* ポイント履歴タブ */
+.history-head { display: flex; justify-content: space-between; align-items: flex-end; }
+.history-balance { display: flex; flex-direction: column; gap: 2px; }
+.history-balance-val { font-weight: 700; }
+.history-balance-val b { font-size: 40px; line-height: 1.05; }
+.history-note { font-size: var(--size-caption); color: var(--text-sub); padding-bottom: 6px; }
+.history-empty { margin: 0; font-size: var(--size-caption); color: var(--text-sub); background: var(--surface-2); padding: 12px; border-radius: var(--radius-control); }
+.history-list { display: flex; flex-direction: column; }
+.history-day { margin: 10px 0 2px; font-size: var(--size-caption); font-weight: 700; color: var(--text-sub); }
+.history-row {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.history-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.history-icon.pos { background: color-mix(in srgb, var(--team-a) 14%, var(--surface)); color: var(--team-a); }
+.history-icon.neg { background: var(--surface-2); color: var(--text-sub); }
+.history-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.history-what-main { font-size: var(--size-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-who { font-size: var(--size-caption); color: var(--text-sub); }
+.history-amount { font-size: 17px; font-weight: 700; }
+.history-amount.pos { color: var(--team-a); }
+.history-amount.neg { color: var(--text-sub); }
