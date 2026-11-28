@@ -1,0 +1,370 @@
+// ゲームエンジン（architecture.md 8.2）
+// 純粋な関数だけ。画面にも保存先にも依存しない。
+// replay(board, season, teams, logs, moves) → GameState
+// 同じ入力からは必ず同じ結果になること。
+import type { Board, CellKey } from "../boards/types";
+import { cellExists, cellRoom, roomCells } from "../boards/types";
+import type { Rules } from "./rules";
+
+// ログ登録イベント（flight_logs テーブルの1行に対応）
+export type LogEvent = {
+  id: string;
+  user_id: string;
+  team_id: string;
+  file_sha256: string;
+  started_at: string;  // ISO 8601
+  ended_at: string;    // ISO 8601
+  duration_sec: number;
+  created_at: string;  // サーバーの時刻（順序の基準）
+  voided_at?: string;  // あれば無効
+};
+
+// 陣取り操作イベント（moves テーブルの1行に対応）
+export type MoveEvent = {
+  id: string;
+  user_id: string;
+  team_id: string;
+  cell_key: CellKey;
+  created_at: string;  // サーバーの時刻（順序の基準）
+};
+
+// シーズン（seasons テーブルの1行）
+export type Season = {
+  id: number;
+  name: string;
+  starts_at: string;
+  ends_at: string;
+  board_id: string;
+  rules: Rules;
+};
+
+// チーム（teams テーブルの1行）
+export type Team = {
+  id: string;
+  name: string;
+  color: string;
+  multiplier_num: number;
+  multiplier_den: number;
+};
+
+// マスの状態
+export type CellState = {
+  owner: string | null;    // チームID または null（空きマス）
+  taken_by: string | null; // 最後に取ったユーザーID
+  taken_at: string | null; // 最後に取った時刻
+};
+
+// ポイント履歴の1件
+export type PointHistoryEntry = {
+  user_id: string;
+  team_id: string;
+  when: string;        // created_at
+  reason: "log" | "claim" | "room_bonus";
+  delta: number;       // 増減（正または負）
+  note: string;        // 説明
+};
+
+// 無効になった操作の記録
+export type InvalidMove = {
+  move_id: string;
+  reason: string;
+};
+
+// ゲームの状態（replay の返り値）
+export type GameState = {
+  cells: Record<CellKey, CellState>;
+  points: Record<string, number>;    // チームID → ポイント
+  cellCount: Record<string, number>; // チームID → マス数
+  capturedRooms: Record<string, string | null>; // 部屋ID → 制圧したチームID（null=未制圧）
+  history: PointHistoryEntry[];
+  invalidMoves: InvalidMove[];
+  // 人ごとの集計
+  memberStats: Record<string, {
+    countedMinutes: number;
+    earnedPoints: number;
+    claimedCells: number;
+  }>;
+};
+
+// 日本時間の日付文字列（"YYYY-MM-DD"）を返す
+function jstDate(isoStr: string): string {
+  const d = new Date(isoStr);
+  // JST = UTC+9
+  const jst = new Date(d.getTime() + 9 * 3600 * 1000);
+  return jst.toISOString().slice(0, 10);
+}
+
+// 隣接するマスのキー一覧を返す（adjacency=4 or 8）
+function neighbors(board: Board, key: CellKey, adjacency: 4 | 8): CellKey[] {
+  const [r, c] = key.split(",").map(Number);
+  const deltas: [number, number][] =
+    adjacency === 4
+      ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
+      : [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  return deltas
+    .map(([dr, dc]) => `${r + dr},${c + dc}` as CellKey)
+    .filter((k) => cellExists(board, k));
+}
+
+// 部屋の制圧チェック：指定チームが部屋全体を持っているか
+// roomCompletionIgnoresBases=true のときは基地を除いた全マスで判定
+function checkRoomCapture(
+  board: Board,
+  rules: Rules,
+  cells: Record<CellKey, CellState>,
+  roomId: string,
+  teamId: string,
+): boolean {
+  const allKeys = roomCells(board, roomId);
+  const checkKeys = rules.roomCompletionIgnoresBases
+    ? allKeys.filter((k) => !Object.values(board.bases).flat().includes(k))
+    : allKeys;
+  return checkKeys.length > 0 && checkKeys.every((k) => cells[k]?.owner === teamId);
+}
+
+/**
+ * 全イベントを時刻順に再生して盤面・ポイント・履歴を計算する。
+ * architecture.md 8.2 の手順どおり。
+ */
+export function replay(
+  board: Board,
+  season: Season,
+  teams: Team[],
+  logs: LogEvent[],
+  moves: MoveEvent[],
+): GameState {
+  const rules = season.rules;
+
+  // 初期状態
+  const cells: Record<CellKey, CellState> = {};
+  const points: Record<string, number> = {};
+  const cellCount: Record<string, number> = {};
+  const history: PointHistoryEntry[] = [];
+  const invalidMoves: InvalidMove[] = [];
+  // 部屋ごとに「チームが初めて制圧したかどうか」を記録
+  const roomBonusAwarded: Record<string, Set<string>> = {};
+  const capturedRooms: Record<string, string | null> = {};
+  const memberStats: Record<string, { countedMinutes: number; earnedPoints: number; claimedCells: number }> = {};
+
+  // 全マスを初期化
+  for (const room of board.rooms) {
+    for (let r = room.row; r < room.row + room.rows; r++) {
+      for (let c = room.col; c < room.col + room.cols; c++) {
+        const k: CellKey = `${r},${c}`;
+        cells[k] = { owner: null, taken_by: null, taken_at: null };
+      }
+    }
+    roomBonusAwarded[room.id] = new Set();
+    capturedRooms[room.id] = null;
+  }
+
+  // 基地の初期所有権
+  for (const team of teams) {
+    points[team.id] = rules.startPoints;
+    cellCount[team.id] = 0;
+    const baseCells = board.bases[team.id] ?? [];
+    for (const k of baseCells) {
+      cells[k] = { owner: team.id, taken_by: null, taken_at: null };
+    }
+  }
+
+  // セルカウントを更新する関数
+  const updateCellCount = () => {
+    for (const team of teams) cellCount[team.id] = 0;
+    for (const state of Object.values(cells)) {
+      if (state.owner) cellCount[state.owner] = (cellCount[state.owner] ?? 0) + 1;
+    }
+  };
+  updateCellCount();
+
+  // 人ごとの「その日の数えた分数」（キー：user_id + "_" + JST日付）
+  const dailyMinutes: Record<string, number> = {};
+
+  // ログ・操作を created_at 順に並べる（同時刻なら id 順）
+  type LogTagged = { kind: "log"; event: LogEvent };
+  type MoveTagged = { kind: "move"; event: MoveEvent };
+  const tagged: (LogTagged | MoveTagged)[] = [
+    ...logs.map((e) => ({ kind: "log" as const, event: e })),
+    ...moves.map((e) => ({ kind: "move" as const, event: e })),
+  ];
+  tagged.sort((a, b) => {
+    const ta = a.event.created_at, tb = b.event.created_at;
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    return a.event.id < b.event.id ? -1 : 1;
+  });
+
+  // チームの人数補正を取得
+  const teamMultiplier = (teamId: string): [number, number] => {
+    const t = teams.find((t) => t.id === teamId);
+    return t ? [t.multiplier_num, t.multiplier_den] : [1, 1];
+  };
+
+  for (const item of tagged) {
+    if (item.kind === "log") {
+      const log = item.event;
+
+      // 無効化済みは飛ばす
+      if (log.voided_at) continue;
+
+      // シーズン期間外
+      let countedMinutes = 0;
+      let outsideSeason = false;
+      if (log.started_at < season.starts_at || log.started_at >= season.ends_at) {
+        outsideSeason = true;
+      }
+
+      if (!outsideSeason) {
+        const flightMinutes = Math.floor(log.duration_sec / 60);
+        const dayKey = `${log.user_id}_${jstDate(log.started_at)}`;
+        const usedToday = dailyMinutes[dayKey] ?? 0;
+        const remainingCap = rules.dailyCapMinutes - usedToday;
+        countedMinutes = Math.min(flightMinutes, Math.max(0, remainingCap));
+        dailyMinutes[dayKey] = usedToday + countedMinutes;
+      }
+
+      const [num, den] = teamMultiplier(log.team_id);
+      // ログ1件ごとに切り捨て。整数で計算（architecture.md 8.2 ③）
+      const earned = Math.floor(countedMinutes * rules.pointsPerMinute * num / den);
+      points[log.team_id] = (points[log.team_id] ?? 0) + earned;
+
+      if (!memberStats[log.user_id]) {
+        memberStats[log.user_id] = { countedMinutes: 0, earnedPoints: 0, claimedCells: 0 };
+      }
+      memberStats[log.user_id].countedMinutes += countedMinutes;
+      memberStats[log.user_id].earnedPoints += earned;
+
+      history.push({
+        user_id: log.user_id,
+        team_id: log.team_id,
+        when: log.created_at,
+        reason: "log",
+        delta: earned,
+        note: outsideSeason
+          ? `シーズン期間外（${log.started_at}）`
+          : `${countedMinutes}分 × ${rules.pointsPerMinute}pt × ${num}/${den}`,
+      });
+
+    } else {
+      const move = item.event;
+      const key = move.cell_key;
+
+      // シーズン期間外
+      if (move.created_at < season.starts_at || move.created_at >= season.ends_at) {
+        invalidMoves.push({ move_id: move.id, reason: "シーズン期間外" });
+        continue;
+      }
+
+      // マスが存在しない
+      if (!cellExists(board, key)) {
+        invalidMoves.push({ move_id: move.id, reason: `マスが存在しません（${key}）` });
+        continue;
+      }
+
+      // 基地は奪えない
+      const isBase = Object.values(board.bases).flat().includes(key);
+      if (isBase) {
+        invalidMoves.push({ move_id: move.id, reason: `基地は奪えません（${key}）` });
+        continue;
+      }
+
+      const cell = cells[key];
+
+      // 自チームのマスはすでに自分のもの
+      if (cell.owner === move.team_id) {
+        invalidMoves.push({ move_id: move.id, reason: `自チームのマスです（${key}）` });
+        continue;
+      }
+
+      // 隣接チェック
+      const adj = neighbors(board, key, rules.adjacency);
+      const hasAdjacentOwn = adj.some((k) => cells[k]?.owner === move.team_id);
+      if (!hasAdjacentOwn) {
+        invalidMoves.push({ move_id: move.id, reason: `自チームの陣地に隣接していません（${key}）` });
+        continue;
+      }
+
+      // コスト
+      const cost = cell.owner === null ? rules.costNeutral : rules.costSteal;
+      const teamPoints = points[move.team_id] ?? 0;
+      if (teamPoints < cost) {
+        invalidMoves.push({ move_id: move.id, reason: `ポイント不足（必要 ${cost}pt、残り ${teamPoints}pt）` });
+        continue;
+      }
+
+      // 操作を適用
+      points[move.team_id] = teamPoints - cost;
+      cells[key] = { owner: move.team_id, taken_by: move.user_id, taken_at: move.created_at };
+      updateCellCount();
+
+      if (!memberStats[move.user_id]) {
+        memberStats[move.user_id] = { countedMinutes: 0, earnedPoints: 0, claimedCells: 0 };
+      }
+      memberStats[move.user_id].claimedCells += 1;
+
+      history.push({
+        user_id: move.user_id,
+        team_id: move.team_id,
+        when: move.created_at,
+        reason: "claim",
+        delta: -cost,
+        note: `${key} を取得（${cost}pt）`,
+      });
+
+      // 部屋の制圧チェック
+      const room = cellRoom(board, key);
+      if (room) {
+        const wasCapturing = checkRoomCapture(board, rules, cells, room.id, move.team_id);
+        if (wasCapturing) {
+          capturedRooms[room.id] = move.team_id;
+          const alreadyAwarded = roomBonusAwarded[room.id]?.has(move.team_id) ?? false;
+          // once_per_team_room: 初めて制圧したときだけボーナス
+          const giveBonus =
+            rules.roomBonusMode === "once_per_team_room" && !alreadyAwarded
+              ? true
+              : rules.roomBonusMode === "every_time";
+
+          if (giveBonus) {
+            roomBonusAwarded[room.id]?.add(move.team_id);
+            points[move.team_id] = (points[move.team_id] ?? 0) + rules.roomBonus;
+            memberStats[move.user_id].earnedPoints += rules.roomBonus;
+            history.push({
+              user_id: move.user_id,
+              team_id: move.team_id,
+              when: move.created_at,
+              reason: "room_bonus",
+              delta: rules.roomBonus,
+              note: `${room.label} 制圧ボーナス`,
+            });
+          }
+        } else {
+          // 制圧が解除された（相手に奪い返された）場合
+          if (capturedRooms[room.id] === move.team_id) {
+            // 自分が奪い返した場合はそのまま（前の所有者の制圧も解除される）
+          }
+          // 前の所有者の部屋制圧を解除
+          for (const [rid, owner] of Object.entries(capturedRooms)) {
+            if (rid === room.id && owner !== null && owner !== move.team_id) {
+              capturedRooms[rid] = null;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 最終的な部屋の制圧状況を再計算
+  for (const room of board.rooms) {
+    let captured: string | null = null;
+    for (const team of teams) {
+      if (checkRoomCapture(board, rules, cells, room.id, team.id)) {
+        captured = team.id;
+        break;
+      }
+    }
+    capturedRooms[room.id] = captured;
+  }
+
+  updateCellCount();
+
+  return { cells, points, cellCount, capturedRooms, history, invalidMoves, memberStats };
+}
