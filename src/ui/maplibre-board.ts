@@ -8,7 +8,7 @@ import {
   type ExpressionSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, Polygon } from "geojson";
+import type { Feature, Polygon, FeatureCollection } from "geojson";
 import type { Board, CellKey } from "../boards/types";
 import { roomCells } from "../boards/types";
 import type { GameState, Team } from "../game/engine";
@@ -39,6 +39,9 @@ export class MaplibreBoard {
   private pendingState: { state: GameState; myTeamId: string } | null = null;
   private pulseFrame = 0;
   private pulseUp = true;
+  // 部屋名の HTML オーバーレイ（MapLibre のフォントに依存せず確実に表示するため）
+  private roomLabelEls: Map<string, HTMLElement> = new Map();
+  private dark: boolean;
 
   constructor(
     private board: Board,
@@ -47,10 +50,10 @@ export class MaplibreBoard {
     private onCellClick: ClickHandler,
   ) {
     this.container = document.createElement("div");
-    this.container.style.cssText = "width:100%;height:100%;";
+    this.container.style.cssText = "width:100%;height:100%;position:relative;";
 
-    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const tileStyle = dark ? TILE_STYLE_DARK : TILE_STYLE_LIGHT;
+    this.dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const tileStyle = this.dark ? TILE_STYLE_DARK : TILE_STYLE_LIGHT;
 
     this.map = new MapLibreMap({
       container: this.container,
@@ -64,7 +67,7 @@ export class MaplibreBoard {
     });
     this.map.touchZoomRotate.disableRotation();
 
-    // 出典表示（タイルの attribution + 外形データの出典）
+    // 出典表示（畳んだ状態を初期に・テーマに合わせた色は CSS で指定）
     this.map.addControl(new AttributionControl({
       compact: true,
       customAttribution: "B棟外形 © <a href='https://www.openstreetmap.org/way/361859629' target='_blank'>OpenStreetMap contributors</a>",
@@ -72,7 +75,7 @@ export class MaplibreBoard {
 
     // タイル読み込み失敗時は無地スタイルに切り替えてから GeoJSON レイヤーを追加
     this.map.once("error", () => {
-      this.map.setStyle(emptyStyle(dark));
+      this.map.setStyle(emptyStyle(this.dark));
       this.map.once("style.load", () => this.onStyleLoad());
     });
 
@@ -125,6 +128,8 @@ export class MaplibreBoard {
     const center = this.toLngLat(this.board.totalCols / 2, this.board.totalRows / 2);
     const zoom = Math.log2(40075016.686 * Math.cos(center[1] * Math.PI / 180) / (512 * mpp));
     this.map.jumpTo({ center, zoom: Math.min(zoom - 0.3, 22), bearing });
+    // fitFloor 後に部屋名ラベルの位置を更新
+    this.updateRoomLabelPositions();
   }
 
   private onStyleLoad(): void {
@@ -146,10 +151,90 @@ export class MaplibreBoard {
       }
     }
 
+    // 部屋の境界線用 GeoJSON フィーチャー
+    const roomFeatures: Feature<Polygon>[] = board.rooms.map((room) => ({
+      type: "Feature",
+      properties: { id: room.id },
+      geometry: {
+        type: "Polygon",
+        coordinates: [[
+          this.toLngLat(room.col,            room.row),
+          this.toLngLat(room.col + room.cols, room.row),
+          this.toLngLat(room.col + room.cols, room.row + room.rows),
+          this.toLngLat(room.col,            room.row + room.rows),
+          this.toLngLat(room.col,            room.row),
+        ]] as [number, number][][],
+      },
+    }));
+
+    // 基地セル用 GeoJSON フィーチャー（二重枠のため別ソース）
+    const baseFeatures: Feature<Polygon>[] = [];
+    for (const [teamId, keys] of Object.entries(board.bases)) {
+      const team = teams.find((t) => t.id === teamId);
+      const color = team?.color ?? "#888";
+      for (const key of keys) {
+        const [r, c] = key.split(",").map(Number);
+        baseFeatures.push({
+          type: "Feature",
+          properties: { teamId, color },
+          geometry: { type: "Polygon", coordinates: [this.cellPolygon(c, r)] as [number, number][][]},
+        });
+      }
+    }
+
+    // 背景地図をセルの下で適度に間引くための全球カバー GeoJSON
+    // fill レイヤーとしてタイル層の上・セル層の下に挿入することで、
+    // 暗い画面での太い破線が盤面に重ならないようにする
+    const worldCover: Feature<Polygon> = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [[[-180, -85.051], [180, -85.051], [180, 85.051], [-180, 85.051], [-180, -85.051]]],
+      },
+    };
+
     this.map.addSource("cells", {
       type: "geojson",
       data: { type: "FeatureCollection", features: cellFeatures },
       promoteId: "key",
+    });
+
+    this.map.addSource("rooms", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: roomFeatures } as FeatureCollection,
+    });
+
+    this.map.addSource("bases", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: baseFeatures } as FeatureCollection,
+    });
+
+    this.map.addSource("world-dim", {
+      type: "geojson",
+      data: worldCover,
+    });
+
+    // 背景地図をセルの下で適度に間引く（タイル層の上・セル層の下に fill として挿入）
+    this.map.addLayer({
+      id: "tile-dim",
+      type: "fill",
+      source: "world-dim",
+      paint: {
+        "fill-color": this.dark ? "#0B0F14" : "#F5F4F0",
+        "fill-opacity": this.dark ? 0.65 : 0.45,
+      },
+    });
+
+    // 部屋の境界線（マスより太い線）
+    this.map.addLayer({
+      id: "rooms-line",
+      type: "line",
+      source: "rooms",
+      paint: {
+        "line-color": this.dark ? "rgba(242,245,248,0.35)" : "rgba(44,44,42,0.45)",
+        "line-width": 2,
+      },
     });
 
     // セルの塗り
@@ -166,19 +251,46 @@ export class MaplibreBoard {
         "fill-opacity": [
           "case",
           ["boolean", ["feature-state", "isBase"], false], 0.9,
-          ["any", ...teams.map((t) => ["==", ["feature-state", "owner"], t.id] as ExpressionSpecification)], 0.75,
+          ["any", ...teams.map((t) => ["==", ["feature-state", "owner"], t.id] as ExpressionSpecification)], 0.8,
           ["boolean", ["feature-state", "claimable"], false], 0.4,
           0.15,
         ] as ExpressionSpecification,
       },
     });
 
-    // セルの枠線
+    // セルの枠線（マスの細い線）
     this.map.addLayer({
       id: "cells-line",
       type: "line",
       source: "cells",
-      paint: { "line-color": "rgba(44,44,42,0.3)", "line-width": 0.5 },
+      paint: {
+        "line-color": this.dark ? "rgba(242,245,248,0.15)" : "rgba(44,44,42,0.2)",
+        "line-width": 0.5,
+      },
+    });
+
+    // 基地の外枠（チームカラーの太い枠）
+    this.map.addLayer({
+      id: "bases-outer",
+      type: "line",
+      source: "bases",
+      paint: {
+        "line-color": ["get", "color"] as ExpressionSpecification,
+        "line-width": 3,
+        "line-opacity": 0.9,
+      },
+    });
+
+    // 基地の内枠（白の細い線で二重枠を表現）
+    this.map.addLayer({
+      id: "bases-inner",
+      type: "line",
+      source: "bases",
+      paint: {
+        "line-color": this.dark ? "rgba(242,245,248,0.8)" : "rgba(255,255,255,0.9)",
+        "line-width": 1.5,
+        "line-gap-width": 1.5,
+      },
     });
 
     // 取れるマスのパルス（fill-opacity を周期的に更新して明滅させる）
@@ -187,7 +299,6 @@ export class MaplibreBoard {
       type: "fill",
       source: "cells",
       paint: {
-        // claimableColor が未設定のときは透明色にフォールバック
         "fill-color": (["coalesce", ["feature-state", "claimableColor"], "rgba(0,0,0,0)"] as ExpressionSpecification),
         "fill-opacity": ["case", ["boolean", ["feature-state", "claimable"], false], 0.35, 0],
       },
@@ -202,12 +313,39 @@ export class MaplibreBoard {
     this.map.on("mouseleave", "cells-fill", () => { this.map.getCanvas().style.cursor = ""; });
 
     this.fitFloor();
+    this.addRoomLabels();
+    // 地図を動かすたびにラベル位置を更新
+    this.map.on("move", () => this.updateRoomLabelPositions());
+
     this.ready = true;
     if (this.pendingState) {
       this.update(this.pendingState.state, this.pendingState.myTeamId);
       this.pendingState = null;
     }
     this.startPulse();
+  }
+
+  // 部屋名を HTML オーバーレイとして追加（MapLibre のグリフに依存しない方式）
+  private addRoomLabels(): void {
+    for (const room of this.board.rooms) {
+      const el = document.createElement("div");
+      el.className = "room-label";
+      el.textContent = room.label;
+      this.container.appendChild(el);
+      this.roomLabelEls.set(room.id, el);
+    }
+    this.updateRoomLabelPositions();
+  }
+
+  private updateRoomLabelPositions(): void {
+    for (const room of this.board.rooms) {
+      const el = this.roomLabelEls.get(room.id);
+      if (!el) continue;
+      const lngLat = this.toLngLat(room.col + room.cols / 2, room.row + room.rows / 2);
+      const point = this.map.project(lngLat);
+      el.style.left = `${point.x}px`;
+      el.style.top = `${point.y}px`;
+    }
   }
 
   update(state: GameState, myTeamId: string): void {
@@ -262,6 +400,8 @@ export class MaplibreBoard {
   destroy(): void {
     window.clearTimeout(this.pulseFrame);
     window.removeEventListener("resize", () => this.fitFloor());
+    this.roomLabelEls.forEach((el) => el.remove());
+    this.roomLabelEls.clear();
     this.map.remove();
   }
 }

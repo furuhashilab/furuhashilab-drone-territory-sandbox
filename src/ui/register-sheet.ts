@@ -105,15 +105,28 @@ export class RegisterSheet {
       const s = Math.floor(sec % 60);
       return `${m}:${String(s).padStart(2, "0")}`;
     };
+    const fmtTime = (isoStr: string): string =>
+      new Date(isoStr).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
 
     const rows = this.records.map((r, i) => {
       const p = precheck[i];
+      // 開始〜終了の時刻（ui-design.md 4.2 ②）
       const dateStr = new Date(r.started_at).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" });
+      const timeRange = `${fmtTime(r.started_at)} – ${fmtTime(r.ended_at)}`;
+      const distanceStr = r.distance_m > 0 ? `${Math.round(r.distance_m)} m` : null;
+      const heightStr = r.max_height_m !== null ? `${Math.round(r.max_height_m)} m` : null;
       const warnings = r.warnings.map((w) => `<p class="warning-text">${w}</p>`).join("");
       return `
         <div class="confirm-log-row">
-          <div class="confirm-log-date">${dateStr}</div>
+          <div class="confirm-log-date">${dateStr}　${timeRange}</div>
+          ${r.aircraft_name ? `<div class="confirm-log-aircraft">${r.aircraft_name}</div>` : ""}
           <div class="confirm-log-duration num">${fmtDuration(r.duration_sec)}</div>
+          <div class="confirm-log-label">飛行時間</div>
+          ${(distanceStr || heightStr) ? `
+          <div class="confirm-log-stats">
+            ${distanceStr ? `<span>距離 ${distanceStr}</span>` : ""}
+            ${heightStr ? `<span>最高高度 ${heightStr}</span>` : ""}
+          </div>` : ""}
           ${warnings}
           ${p.dailyCapApplied ? `<p class="cap-note">今日の上限 ${rules.dailyCapMinutes}分まで　残り ${p.remainingCapMinutes}分ぶんを数えます</p>` : ""}
           ${!p.canRegister ? `<p class="register-block">${this.blockReason(p)}</p>` : ""}
