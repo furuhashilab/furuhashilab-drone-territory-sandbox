@@ -1,0 +1,402 @@
+/* アプリ全体のレイアウトとコンポーネントのスタイル */
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---- ログイン画面 ---- */
+.login-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100dvh;
+  background: var(--bg);
+  padding: 24px;
+}
+.login-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap);
+  max-width: 320px;
+  width: 100%;
+}
+.login-title {
+  font-size: var(--size-title);
+  font-weight: 700;
+  margin: 0;
+  font-family: var(--font-num);
+}
+.login-sub {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: var(--size-caption);
+}
+.login-btn { max-width: 280px; }
+.login-note {
+  margin: 0;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+}
+
+/* ---- ホーム画面 ---- */
+.home-screen {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* 戦況の帯 */
+.status-bar {
+  position: relative;
+  z-index: 10;
+  padding: 0;
+  flex-shrink: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.territory-stripe {
+  display: flex;
+  height: 6px;
+}
+.stripe-a, .stripe-b {
+  height: 100%;
+  transition: width var(--t-slow) var(--ease-out);
+}
+.stripe-a { background: var(--team-a); }
+.stripe-b { background: var(--team-b); }
+
+.team-scores {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 16px;
+}
+.score-a, .score-b {
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  line-height: 1.4;
+}
+.score-a .score-cells, .score-b .score-cells {
+  font-size: var(--size-head);
+  color: var(--text);
+  font-family: var(--font-num);
+}
+.score-sep { width: 1px; height: 24px; background: var(--line); }
+
+.demo-label {
+  text-align: center;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  padding: 2px 0 4px;
+  background: var(--surface-2);
+}
+
+/* 盤面 */
+.board-wrap {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: pinch-zoom;
+}
+.board-svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* 下のボタン */
+.bottom-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+.btn-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  touch-action: manipulation;
+}
+.bottom-controls .btn-primary {
+  flex: 1;
+  font-size: var(--size-body);
+}
+
+/* 通知 */
+.notification-area {
+  position: fixed;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.notification {
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-caption);
+  padding: 8px 16px;
+  border-radius: var(--radius-chip);
+  box-shadow: var(--shadow);
+  animation: slide-in-out 2.5s var(--ease-out) forwards;
+}
+@keyframes slide-in-out {
+  0% { opacity: 0; transform: translateY(-8px); }
+  15% { opacity: 1; transform: translateY(0); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---- シート共通 ---- */
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+  flex-shrink: 0;
+}
+.sheet-title {
+  font-size: var(--size-head);
+  font-weight: 600;
+}
+.btn-close {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: var(--text-sub);
+}
+.sheet-body {
+  overflow-y: auto;
+  padding: 8px 20px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* タブ */
+.sheet-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.tab-btn {
+  flex: 1;
+  height: 48px;
+  font-size: var(--size-body);
+  color: var(--text-sub);
+  border-bottom: 2px solid transparent;
+  transition: color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
+  touch-action: manipulation;
+}
+.tab-btn.active {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+
+/* ---- 登録シート ---- */
+.register-sheet { max-height: 92dvh; }
+
+.file-pick-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-control);
+  padding: 32px 16px;
+  cursor: pointer;
+  min-height: 120px;
+  touch-action: manipulation;
+}
+.file-pick-label {
+  font-size: var(--size-head);
+  font-weight: 600;
+}
+.file-pick-sub {
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  text-align: center;
+  line-height: 1.6;
+}
+.dji-hint {
+  margin-top: 12px;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+}
+.dji-hint summary { cursor: pointer; touch-action: manipulation; }
+.dji-hint-body { padding: 8px 0; line-height: 1.8; }
+
+.parse-error {
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--size-caption);
+  margin-bottom: 12px;
+}
+
+.confirm-body { display: flex; flex-direction: column; gap: 16px; }
+.confirm-log-row {
+  padding: 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+}
+.confirm-log-date { font-size: var(--size-caption); color: var(--text-sub); }
+.confirm-log-duration {
+  font-size: var(--size-display);
+  font-family: var(--font-num);
+  line-height: 1.1;
+  margin: 4px 0 8px;
+}
+.confirm-breakdown { margin-top: 8px; }
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--size-caption);
+  padding: 2px 0;
+  color: var(--text-sub);
+}
+.breakdown-row.total {
+  font-size: var(--size-body);
+  font-weight: 600;
+  color: var(--text);
+  padding-top: 8px;
+}
+.breakdown-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.team-color { color: var(--team-a); }
+.warning-text { font-size: var(--size-caption); color: var(--text-sub); margin: 2px 0; }
+.cap-note { font-size: var(--size-caption); color: var(--text-sub); margin: 2px 0; }
+.register-block { font-size: var(--size-body); font-weight: 600; margin: 8px 0; }
+
+.done-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 40px 20px;
+}
+.done-points {
+  font-size: 80px;
+  font-family: var(--font-num);
+  line-height: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.done-unit { font-size: 32px; margin-bottom: 8px; }
+.done-team-total { font-size: var(--size-body); color: var(--text-sub); }
+.go-claim-btn { max-width: 280px; }
+
+/* ---- マスのシート ---- */
+.cell-sheet { max-height: 240px; }
+.cell-sheet-inner { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.cell-info { display: flex; flex-direction: column; gap: 4px; }
+.cell-room { font-size: var(--size-caption); color: var(--text-sub); }
+.cell-status { font-size: var(--size-body); font-weight: 600; }
+.cell-status.warn { color: var(--text-sub); }
+
+/* ---- 戦績シート ---- */
+.stats-sheet { max-height: 70dvh; }
+.stats-body { overflow-y: auto; }
+
+.stats-section { margin-bottom: 20px; }
+.stats-label { font-size: var(--size-caption); color: var(--text-sub); }
+.stats-display { font-size: 48px; font-family: var(--font-num); line-height: 1.1; }
+.stats-display .unit { font-size: var(--size-head); }
+.daily-cap-bar {
+  height: 4px;
+  background: var(--surface-2);
+  border-radius: 2px;
+  overflow: hidden;
+  margin: 4px 0;
+}
+.daily-cap-fill { height: 100%; border-radius: 2px; transition: width var(--t-slow) var(--ease-out); }
+.stats-logs { display: flex; flex-direction: column; gap: 4px; }
+.stats-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+}
+
+.team-stats { display: flex; flex-direction: column; gap: 8px; }
+.team-row { display: flex; align-items: center; gap: 8px; }
+.team-name { width: 60px; font-size: var(--size-caption); font-weight: 600; }
+.team-bar-wrap { flex: 1; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.team-bar { height: 100%; border-radius: 4px; transition: width var(--t-slow) var(--ease-out); }
+.team-min { width: 36px; text-align: right; font-size: var(--size-caption); color: var(--text-sub); }
+
+.history-list { display: flex; flex-direction: column; gap: 8px; }
+.history-row {
+  display: grid;
+  grid-template-columns: 60px 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 2px 8px;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-name { font-weight: 600; grid-column: 1; }
+.history-when { grid-column: 2; }
+.history-note { grid-column: 1 / 3; color: var(--text-sub); }
+.history-delta { grid-column: 3; grid-row: 1 / 3; align-self: center; font-weight: 600; }
+.history-delta.positive { color: var(--team-a); }
+.history-delta.negative { color: var(--team-b); }
+.empty { color: var(--text-sub); font-size: var(--size-caption); text-align: center; padding: 24px; }
+
+/* ---- メニューシート ---- */
+.menu-sheet { max-height: 85dvh; }
+.menu-body { display: flex; flex-direction: column; gap: 0; }
+.menu-section { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.menu-section:last-child { border-bottom: none; }
+.menu-section-title { font-size: var(--size-caption); color: var(--text-sub); font-weight: 600; margin-bottom: 8px; }
+.menu-item, .signout-btn, .reset-btn { width: 100%; text-align: left; padding: 8px 0; color: var(--text-sub); }
+
+.how-to-play { font-size: var(--size-caption); color: var(--text-sub); line-height: 1.8; }
+.how-to-play p { margin: 0; }
+
+.rules-table { display: flex; flex-direction: column; gap: 2px; }
+.rule-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  padding: 2px 0;
+}
+
+.menu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+}
+.menu-row label { font-size: var(--size-caption); color: var(--text-sub); }

@@ -1,0 +1,239 @@
+// ホーム画面（地図＋戦況）（ui-design.md 4.1）
+// MapLibre は段階3では省略し、SVG グリッドで代替する
+import type { Store, Me, Member } from "../store/types";
+import type { Board } from "../boards/types";
+import type { GameState, Season, Team } from "../game/engine";
+import type { Rules } from "../game/rules";
+import { replay } from "../game/engine";
+import { BoardView } from "./board-view";
+import { RegisterSheet } from "./register-sheet";
+import { CellSheet } from "./cell-sheet";
+import { StatsSheet } from "./stats-sheet";
+import { MenuSheet } from "./menu-sheet";
+import { LocalStore } from "../store/local";
+
+export class HomeScreen {
+  private el: HTMLElement;
+  private boardView: BoardView;
+  private state: GameState;
+  private registerSheet: RegisterSheet | null = null;
+  private cellSheet: CellSheet;
+  private statsSheet: StatsSheet;
+  private menuSheet: MenuSheet;
+  private activeSheet: HTMLElement | null = null;
+  private overlay: HTMLElement;
+  private unsubscribe: (() => void) | null = null;
+  private isDemo: boolean;
+
+  constructor(
+    private store: Store,
+    private board: Board,
+    private season: Season,
+    private teams: Team[],
+    members: Member[],
+    private me: Me,
+    private rules: Rules,
+  ) {
+    this.isDemo = store instanceof LocalStore;
+    this.state = replay(board, season, teams, [], []);
+    this.el = document.createElement("div");
+    this.el.className = "home-screen";
+    this.overlay = this.buildOverlay();
+
+    this.boardView = new BoardView(board, teams, rules, (key) => this.onCellClick(key));
+    this.cellSheet = new CellSheet(board, store, rules, teams, {
+      onClaim: () => this.onClaimDone(),
+      onClose: () => this.closeSheet(),
+    });
+    this.statsSheet = new StatsSheet(teams, members);
+    this.menuSheet = new MenuSheet(store, teams, {
+      onClose: () => this.closeSheet(),
+      onSwitchUser: () => this.refresh(),
+      onSignOut: () => this.signOut(),
+    });
+
+    this.buildLayout();
+    this.setupSubscription();
+    this.refresh();
+  }
+
+  get element(): HTMLElement {
+    return this.el;
+  }
+
+  private buildOverlay(): HTMLElement {
+    const overlay = document.createElement("div");
+    overlay.className = "sheet-overlay";
+    overlay.addEventListener("click", () => this.closeSheet());
+    return overlay;
+  }
+
+  private buildLayout(): void {
+    const myTeam = this.teams.find((t) => t.id === this.me.team_id);
+    const teamColor = myTeam?.color ?? "var(--team-a)";
+
+    this.el.innerHTML = `
+      <div class="status-bar" role="status" aria-live="polite">
+        <div class="territory-stripe">
+          <div class="stripe-a" style="background:var(--team-a)"></div>
+          <div class="stripe-b" style="background:var(--team-b)"></div>
+        </div>
+        <div class="team-scores">
+          <div class="score-a">
+            <span class="score-cells num">0</span><span class="score-label"> マス・A</span><br>
+            <span class="score-pts num">0</span><span class="score-label"> pt</span>
+          </div>
+          <div class="score-sep"></div>
+          <div class="score-b">
+            <span class="score-cells num">0</span><span class="score-label"> マス・B</span><br>
+            <span class="score-pts num">0</span><span class="score-label"> pt</span>
+          </div>
+        </div>
+        ${this.isDemo ? '<div class="demo-label">デモ（この端末だけ）</div>' : ""}
+      </div>
+      <div class="board-wrap"></div>
+      <div class="bottom-controls">
+        <button class="btn-icon stats-btn" aria-label="戦績">📊</button>
+        <button class="btn-primary register-btn" style="background:${teamColor}">＋ 飛行ログを登録</button>
+        <button class="btn-icon menu-btn" aria-label="メニュー">☰</button>
+      </div>
+      <div class="notification-area" aria-live="polite"></div>
+    `;
+
+    // 盤面を追加
+    this.el.querySelector(".board-wrap")!.appendChild(this.boardView.element);
+
+    // シートを追加
+    this.el.appendChild(this.overlay);
+    this.el.appendChild(this.cellSheet.element);
+    this.el.appendChild(this.statsSheet.element);
+    this.el.appendChild(this.menuSheet.element);
+
+    // ボタンのイベント
+    this.el.querySelector(".register-btn")!.addEventListener("click", () => this.openRegisterSheet());
+    this.el.querySelector(".stats-btn")!.addEventListener("click", () => this.openStatsSheet());
+    this.el.querySelector(".menu-btn")!.addEventListener("click", () => this.openMenuSheet());
+  }
+
+  private async refresh(): Promise<void> {
+    // 現在のユーザーを再読み込み
+    const me = await this.store.me();
+    if (me) Object.assign(this.me, me);
+
+    const { logs, moves } = await this.store.loadEvents(this.season.id);
+    this.state = replay(this.board, this.season, this.teams, logs, moves);
+    this.updateUI();
+  }
+
+  private updateUI(): void {
+    this.boardView.update(this.state, this.me.team_id);
+    this.updateScores();
+  }
+
+  private updateScores(): void {
+    const totalCells = Object.values(this.state.cellCount).reduce((s, v) => s + v, 0) || 1;
+    const countA = this.state.cellCount.A ?? 0;
+    const countB = this.state.cellCount.B ?? 0;
+    const pctA = countA / totalCells * 100;
+
+    const stripeA = this.el.querySelector(".stripe-a") as HTMLElement | null;
+    const stripeB = this.el.querySelector(".stripe-b") as HTMLElement | null;
+    if (stripeA) stripeA.style.width = `${pctA}%`;
+    if (stripeB) stripeB.style.width = `${100 - pctA}%`;
+
+    const setText = (sel: string, val: string) => {
+      const el = this.el.querySelector(sel);
+      if (el) el.textContent = val;
+    };
+    setText(".score-a .score-cells", String(countA));
+    setText(".score-a .score-pts", String(this.state.points.A ?? 0));
+    setText(".score-b .score-cells", String(countB));
+    setText(".score-b .score-pts", String(this.state.points.B ?? 0));
+  }
+
+  private onCellClick(key: string): void {
+    this.closeSheet();
+    this.cellSheet.show(key, this.state, this.me.team_id);
+    this.openSheet(this.cellSheet.element);
+  }
+
+  private onClaimDone(): void {
+    this.closeSheet();
+    this.refresh();
+  }
+
+  private openRegisterSheet(): void {
+    this.closeSheet();
+    if (this.registerSheet) {
+      this.el.removeChild(this.registerSheet.element);
+    }
+    this.registerSheet = new RegisterSheet(
+      this.store,
+      this.season,
+      this.teams,
+      this.state,
+      this.me,
+      {
+        onComplete: (pts) => {
+          this.closeSheet();
+          this.refresh();
+          if (pts > 0) this.showNotification(`+${pts}pt 獲得！`);
+        },
+        onClose: () => this.closeSheet(),
+      },
+    );
+    this.el.appendChild(this.registerSheet.element);
+    this.openSheet(this.registerSheet.element);
+  }
+
+  private openStatsSheet(): void {
+    this.closeSheet();
+    this.statsSheet.show(this.state, this.me.id, this.me.team_id, this.rules);
+    this.openSheet(this.statsSheet.element);
+  }
+
+  private openMenuSheet(): void {
+    this.closeSheet();
+    this.menuSheet.show(this.me, this.rules, this.isDemo);
+    this.openSheet(this.menuSheet.element);
+  }
+
+  private openSheet(sheetEl: HTMLElement): void {
+    this.activeSheet = sheetEl;
+    this.overlay.classList.add("visible");
+    // 次フレームで追加して transition を効かせる
+    requestAnimationFrame(() => sheetEl.classList.add("open"));
+  }
+
+  private closeSheet(): void {
+    if (this.activeSheet) {
+      this.activeSheet.classList.remove("open");
+      this.activeSheet = null;
+    }
+    this.overlay.classList.remove("visible");
+  }
+
+  private showNotification(msg: string): void {
+    const area = this.el.querySelector(".notification-area");
+    if (!area) return;
+    const note = document.createElement("div");
+    note.className = "notification";
+    note.textContent = msg;
+    area.appendChild(note);
+    setTimeout(() => note.remove(), 2500);
+  }
+
+  private async signOut(): Promise<void> {
+    await this.store.signOut();
+    location.reload();
+  }
+
+  private setupSubscription(): void {
+    this.unsubscribe = this.store.subscribe(this.season.id, () => this.refresh());
+  }
+
+  destroy(): void {
+    this.unsubscribe?.();
+    this.boardView.destroy();
+  }
+}
