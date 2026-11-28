@@ -60,6 +60,8 @@ export async function mount(parent: HTMLElement, ctx: RouterContext): Promise<vo
           <p>空きマスは ${rules.costNeutral}pt、相手のマスは ${rules.costSteal}pt かかります。</p>
           <p>部屋を全部取ると ${rules.roomBonus}pt ボーナスが入ります。</p>
           <p>1日の飛行時間は ${rules.dailyCapMinutes}分まで数えます。</p>
+          <p>ミサイル（${rules.missileCost}pt）：相手のマスを中立に戻す。シールドには2回当てると壊れる。</p>
+          <p>シールド（${rules.shieldCost}pt）：普通には奪われなくなる。壊れるまで残る。</p>
         </div>
       </div>
       <div class="menu-section">

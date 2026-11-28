@@ -5,7 +5,7 @@
 // 決めたメンバー情報）を正とする。架空メンバーは置かず、デモは 0 人から始まる。
 import type { Store, Me, Member, Result } from "./types";
 import type { FlightRecord } from "../flightlog/types";
-import type { LogEvent, MoveEvent, Season, Team } from "../game/engine";
+import type { LogEvent, MoveEvent, MoveAction, Season, Team } from "../game/engine";
 import { DEFAULT_RULES } from "../game/rules";
 import { getMe as getMyMember, listMembers } from "./me";
 
@@ -142,6 +142,20 @@ export class LocalStore implements Store {
   }
 
   async claim(cellKey: string): Promise<Result> {
+    return this.addMove(cellKey, "claim");
+  }
+
+  async missile(cellKey: string): Promise<Result> {
+    return this.addMove(cellKey, "missile");
+  }
+
+  async shield(cellKey: string): Promise<Result> {
+    return this.addMove(cellKey, "shield");
+  }
+
+  // 操作（取る・ミサイル・シールド）を1件保存する。可否と結果は engine の replay が判定するので、
+  // ここでは種類（action）を添えて記録するだけ（ルールの二重化をしない）。
+  private async addMove(cellKey: string, action: MoveAction): Promise<Result> {
     const me = getMyMember();
     if (!me || !me.display_name) return { ok: false, reason: "not_member" };
     const data = load();
@@ -151,6 +165,7 @@ export class LocalStore implements Store {
       user_id: me.member_id,
       team_id: me.team,
       cell_key: cellKey,
+      action,
       created_at: nowIso(),
     };
     data.moves.push(move);

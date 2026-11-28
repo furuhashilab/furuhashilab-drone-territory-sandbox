@@ -68,8 +68,9 @@ export async function mount(root: HTMLElement, ctx: RouterContext): Promise<void
 }
 
 function rowHtml(h: PointHistoryEntry): string {
-  const plus = h.delta >= 0;
-  const amount = `${plus ? "+" : "−"}${Math.abs(h.delta)} pt`;
+  const plus = h.delta > 0;
+  // 撃たれた側（missile_hit）は増減なし → 「±0 pt」。それ以外は +／−。
+  const amount = h.delta === 0 ? "±0 pt" : `${plus ? "+" : "−"}${Math.abs(h.delta)} pt`;
   const who = whoText(h);
   const time = fmtTimeJa(h.when);
   const whoLine = who ? `${who}・${time}` : time;
@@ -85,17 +86,28 @@ function rowHtml(h: PointHistoryEntry): string {
 }
 
 function whatText(h: PointHistoryEntry): string {
+  const where = h.roomLabel ?? "マス";
   switch (h.reason) {
     case "log":
       return `${h.minutes ?? 0}分 飛行`;
     case "claim":
       return h.stolen
         ? `Team ${h.victimTeam} のマスを奪った`
-        : `${h.roomLabel ?? "マス"} のマスを取った`;
+        : `${where} のマスを取った`;
     case "room_bonus":
       return `${h.roomLabel ?? "部屋"} ボーナス`;
     case "base":
       return "開始ポイント";
+    case "missile":
+      return h.missileResult === "neutralized" ? `${where} を中立に戻した（ミサイル）`
+        : h.missileResult === "cracked" ? `${where} のシールドにひびを入れた`
+        : `${where} のシールドを壊した`;
+    case "shield":
+      return `${where} にシールドを張った`;
+    case "missile_hit":
+      return h.missileResult === "neutralized" ? `Team ${h.byTeam} に ${where} を中立に戻された`
+        : h.missileResult === "cracked" ? `Team ${h.byTeam} に ${where} のシールドをひび割られた`
+        : `Team ${h.byTeam} に ${where} のシールドを壊された`;
     default:
       return h.note;
   }
@@ -109,10 +121,15 @@ function whoText(h: PointHistoryEntry): string {
 const ICON_PROP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 8l8 8M16 8l-8 8"/></svg>`;
 const ICON_GRID = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1" fill="currentColor"/></svg>`;
 const ICON_STAR = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></svg>`;
+// ミサイル（斜めに飛ぶロケット）とシールド（盾）。履歴でアイテムを見分けるために分ける。
+const ICON_MISSILE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6-9 9-4 1 1-4z"/><path d="M4 20l3-3"/><path d="M12.5 5.5l6 6"/></svg>`;
+const ICON_SHIELD = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>`;
 
 function iconFor(h: PointHistoryEntry): string {
   if (h.reason === "log") return ICON_PROP;
   if (h.reason === "room_bonus" || h.reason === "base") return ICON_STAR;
+  if (h.reason === "missile" || h.reason === "missile_hit") return ICON_MISSILE;
+  if (h.reason === "shield") return ICON_SHIELD;
   return ICON_GRID;
 }
 
