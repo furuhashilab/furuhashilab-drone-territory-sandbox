@@ -1,6 +1,6 @@
 // ルーターの純粋な判定（起動時の行き先・ハッシュ解析）のテスト
 import { beforeEach, describe, expect, it } from "vitest";
-import { decideStartScreen, parseHash } from "../src/ui/router-core";
+import { decideStartScreen, parseHash, parseHashQuery } from "../src/ui/router-core";
 import { getMe, joinTeam, setDisplayName, reset } from "../src/store/me";
 
 beforeEach(() => reset());
@@ -27,11 +27,25 @@ describe("ハッシュ解析", () => {
     expect(parseHash("#/home")).toBe("home");
     expect(parseHash("#/stats-me")).toBe("stats-me");
     expect(parseHash("#/intro")).toBe("intro");
+    expect(parseHash("#/menu")).toBe("menu");
+  });
+
+  it("クエリ付き（#/name?edit）でも画面 ID を取り出す", () => {
+    expect(parseHash("#/name?edit")).toBe("name");
+    expect(parseHash("#/menu?x=1")).toBe("menu");
   });
 
   it("空・不正なハッシュは null", () => {
     expect(parseHash("")).toBeNull();
     expect(parseHash("#/")).toBeNull();
     expect(parseHash("#/nope")).toBeNull();
+  });
+});
+
+describe("ハッシュのクエリ", () => {
+  it("? 以降を取り出す", () => {
+    expect(parseHashQuery("#/name?edit")).toBe("edit");
+    expect(parseHashQuery("#/name")).toBe("");
+    expect(parseHashQuery("")).toBe("");
   });
 });

@@ -1,8 +1,13 @@
 // name 画面（名前を決める）。チームはすでに決まっている（戻ってもチームは変えられない）。
 // 空・重複では進ませない。保存は me.ts の setDisplayName（重複チェックもそこが持つ）。
+//
+// 2つのモードがある。ハッシュが "#/name?edit" のときは「変更用」（メニューから来る）。
+// - 初回（onboarding）：チームを選んだ直後。保存したら home へ進む。戻るは team へ。
+// - 変更用（edit）：すでに名前がある。入力に今の名前を入れておき、保存したら1つ前（メニュー）に戻る。
 import type { RouterContext } from "../router";
 import { el } from "../onboarding/dom";
 import { initialOf, teamColorVar } from "../onboarding/model";
+import { parseHashQuery } from "../router-core";
 import "../onboarding/onboarding.css";
 import { getMe, setDisplayName, MemberError } from "../../store/me";
 
@@ -20,14 +25,22 @@ export function mount(parent: HTMLElement, ctx: RouterContext): void {
   const team = me.team;
   const color = teamColorVar(team);
 
+  // 変更用モードか（メニューの「名前を変える」から ?edit 付きで来る）。
+  const editing = new URLSearchParams(parseHashQuery(location.hash)).has("edit");
+
   root = el("div", { class: "ob-root ob-name", "data-screen": "name" });
   const page = el("div", { class: "ob-page ob-page--fill" });
   root.append(page);
   parent.append(root);
 
-  // 見出し行（戻る＋参加チームの表示）
-  const back = el("button", { class: "ob-back", type: "button", "aria-label": "チーム選びに戻る" }, ["‹"]);
-  back.addEventListener("click", () => ctx.navigate("team"));
+  // 見出し行（戻る＋参加チームの表示）。
+  // 変更用は1つ前（メニュー）へ、初回はチーム選びへ戻る。
+  const back = el("button", {
+    class: "ob-back",
+    type: "button",
+    "aria-label": editing ? "メニューに戻る" : "チーム選びに戻る",
+  }, ["‹"]);
+  back.addEventListener("click", () => (editing ? ctx.back() : ctx.navigate("team")));
   const pillDot = el("span", { class: "ob-team-pill-dot" });
   pillDot.style.background = color;
   page.append(
@@ -35,7 +48,7 @@ export function mount(parent: HTMLElement, ctx: RouterContext): void {
       back,
       el("div", { class: "ob-team-pill" }, [pillDot, el("span", { class: "ob-team-pill-text" }, [`Team ${team} に参加`])]),
     ]),
-    el("h1", { class: "ob-title" }, ["あなたの名前を決めてください"]),
+    el("h1", { class: "ob-title" }, [editing ? "名前を変える" : "あなたの名前を決めてください"]),
     el("p", { class: "ob-subtext" }, ["チームのメンバーに表示されます。本名でもニックネームでもOKです。"]),
   );
 
@@ -48,6 +61,8 @@ export function mount(parent: HTMLElement, ctx: RouterContext): void {
     autocomplete: "off",
     "aria-label": "表示名",
   }) as HTMLInputElement;
+  // 変更用のときは、いまの名前を入れておく（そのまま直せる）。
+  if (editing) input.value = me.display_name;
   const counter = el("span", { class: "num" }, [`0 / ${MAX}文字`]);
   const hint = el("span", { class: "ob-field-hint" }, ["名前を入力してください"]);
   page.append(
@@ -77,10 +92,12 @@ export function mount(parent: HTMLElement, ctx: RouterContext): void {
   );
 
   // 注意書き
-  page.append(el("p", { class: "ob-note" }, ["名前は、あとから設定で変えられます。（チームは変えられません）"]));
+  page.append(el("p", { class: "ob-note" }, [
+    editing ? "チームは変えられません。" : "名前は、あとから設定で変えられます。（チームは変えられません）",
+  ]));
 
   // 送信ボタン
-  const submit = el("button", { class: "ob-btn ob-btn--disabled", type: "button" }, ["この名前ではじめる"]);
+  const submit = el("button", { class: "ob-btn ob-btn--disabled", type: "button" }, [editing ? "この名前にする" : "この名前ではじめる"]);
   page.append(el("div", { style: "margin-top:auto" }, [submit]));
 
   // 入力に合わせて表示を更新する
@@ -107,7 +124,9 @@ export function mount(parent: HTMLElement, ctx: RouterContext): void {
     if (!trimmed) return; // 空では進めない
     try {
       setDisplayName(trimmed);
-      ctx.navigate("home");
+      // 変更用は1つ前（メニュー）に戻る。初回は home へ進む。
+      if (editing) ctx.back();
+      else ctx.navigate("home");
     } catch (err) {
       // 同じチームに同じ名前があるときなどは進ませず、入力欄の下に出す
       hint.classList.add("error");

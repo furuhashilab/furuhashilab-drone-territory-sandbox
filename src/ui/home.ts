@@ -11,13 +11,13 @@ import { replay } from "../game/engine";
 import { getBoardSummary } from "../game/summary";
 import { GridBoard } from "./grid-board";
 import { CellSheet } from "./cell-sheet";
-import { MenuSheet } from "./menu-sheet";
 import { LocalStore } from "../store/local";
 
-// home から別画面（登録・戦績）へ移るための入口。ルーターの navigate をつなぐ。
+// home から別画面（登録・戦績・メニュー）へ移るための入口。ルーターの navigate をつなぐ。
 export type HomeNav = {
   openRegister(): void;
   openStats(): void;
+  openMenu(): void;
 };
 
 export class HomeScreen {
@@ -25,10 +25,7 @@ export class HomeScreen {
   private boardView: GridBoard;
   private state: GameState;
   private cellSheet: CellSheet;
-  private menuSheet: MenuSheet;
-  private activeSheet: HTMLElement | null = null;
   private cellSheetOpen = false;
-  private overlay: HTMLElement;
   private unsubscribe: (() => void) | null = null;
   private isDemo: boolean;
 
@@ -39,14 +36,13 @@ export class HomeScreen {
     private teams: Team[],
     private members: Member[],
     private me: Me,
-    private rules: Rules,
+    rules: Rules, // 盤面・マスのシートに渡すだけ（home 自身は保持しない）
     private nav: HomeNav,
   ) {
     this.isDemo = store instanceof LocalStore;
     this.state = replay(board, season, teams, [], [], members);
     this.el = document.createElement("div");
     this.el.className = "home-screen";
-    this.overlay = this.buildOverlay();
 
     this.boardView = new GridBoard(board, teams, rules, {
       onCellClick: (key) => this.onCellClick(key),
@@ -55,11 +51,6 @@ export class HomeScreen {
     this.cellSheet = new CellSheet(board, store, rules, teams, {
       onClaim: () => this.onClaimDone(),
       onClose: () => this.closeCellSheet(),
-    });
-    this.menuSheet = new MenuSheet(store, teams, {
-      onClose: () => this.closeSheet(),
-      onSwitchUser: () => this.refresh(),
-      onSignOut: () => this.signOut(),
     });
 
     this.buildLayout();
@@ -75,13 +66,6 @@ export class HomeScreen {
 
   get element(): HTMLElement {
     return this.el;
-  }
-
-  private buildOverlay(): HTMLElement {
-    const overlay = document.createElement("div");
-    overlay.className = "sheet-overlay";
-    overlay.addEventListener("click", () => this.closeSheet());
-    return overlay;
   }
 
   // 単色 SVG アイコン（絵文字の代替）
@@ -129,13 +113,12 @@ export class HomeScreen {
 
     this.el.querySelector(".board-wrap")!.appendChild(this.boardView.element);
 
-    this.el.appendChild(this.overlay);
     this.el.appendChild(this.cellSheet.element);
-    this.el.appendChild(this.menuSheet.element);
 
     this.el.querySelector(".register-btn")!.addEventListener("click", () => this.nav.openRegister());
     this.el.querySelector(".stats-btn")!.addEventListener("click", () => this.nav.openStats());
-    this.el.querySelector(".menu-btn")!.addEventListener("click", () => this.openMenuSheet());
+    // メニューは独立した画面（#/menu）。シートではなく画面遷移にする。
+    this.el.querySelector(".menu-btn")!.addEventListener("click", () => this.nav.openMenu());
   }
 
   private async refresh(): Promise<void> {
@@ -205,7 +188,6 @@ export class HomeScreen {
   }
 
   private onCellClick(key: string): void {
-    if (this.activeSheet) return; // メニューが開いているときはマスを選べない
     this.boardView.selectCell(key);
     this.cellSheet.show(key, this.state, this.me.team_id);
     if (!this.cellSheetOpen) {
@@ -225,32 +207,6 @@ export class HomeScreen {
   private onClaimDone(): void {
     this.closeCellSheet();
     this.refresh();
-  }
-
-  private openMenuSheet(): void {
-    this.closeSheet();
-    this.menuSheet.show(this.me, this.rules, this.isDemo);
-    this.openSheet(this.menuSheet.element);
-  }
-
-  private openSheet(sheetEl: HTMLElement): void {
-    this.closeCellSheet();
-    this.activeSheet = sheetEl;
-    this.overlay.classList.add("visible");
-    requestAnimationFrame(() => sheetEl.classList.add("open"));
-  }
-
-  private closeSheet(): void {
-    if (this.activeSheet) {
-      this.activeSheet.classList.remove("open");
-      this.activeSheet = null;
-    }
-    this.overlay.classList.remove("visible");
-  }
-
-  private async signOut(): Promise<void> {
-    await this.store.signOut();
-    location.reload();
   }
 
   private setupSubscription(): void {
