@@ -7,6 +7,11 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ["maplibre-gl"],
   },
+  server: {
+    // ".trycloudflare.com" は cloudflared クイックトンネル経由のアクセスを許可する
+    // ドット始まりは "trycloudflare.com" 本体とすべてのサブドメインにマッチする（Vite 8 の仕様）
+    allowedHosts: [".trycloudflare.com"],
+  },
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     exclude: ["tests/e2e/**"],

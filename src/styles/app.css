@@ -300,6 +300,23 @@
 /* ---- 登録シート ---- */
 .register-sheet { max-height: 92dvh; }
 
+/* HTTPS でないときのファイル選択警告 */
+.https-warning {
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+  margin-bottom: 12px;
+  font-size: var(--size-caption);
+  color: var(--text);
+  line-height: 1.6;
+}
+.https-warning strong { display: block; margin-bottom: 4px; }
+.https-warning p { margin: 0; color: var(--text-sub); }
+.file-pick-area--disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .file-pick-area {
   display: flex;
   flex-direction: column;

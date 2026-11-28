@@ -42,14 +42,21 @@ export class RegisterSheet {
   }
 
   private renderPick(el: HTMLElement): void {
+    // crypto.subtle は HTTPS（または localhost）でしか使えない（ui-design.md 6章・docs/iphone-testing.md）
+    const isSecure = window.isSecureContext;
     el.innerHTML = `
       <div class="sheet-header">
         <span class="sheet-title">飛行ログを登録</span>
         <button class="btn-close" aria-label="閉じる">✕</button>
       </div>
       <div class="sheet-body">
-        <label class="file-pick-area">
-          <input type="file" class="file-input" multiple style="display:none">
+        ${!isSecure ? `
+        <div class="https-warning">
+          <strong>HTTPS で開いてください</strong>
+          <p>DJI のログの読み取りには HTTPS が必要です。<br>docs/iphone-testing.md の手順でトンネルを起動してください。</p>
+        </div>` : ""}
+        <label class="file-pick-area${!isSecure ? " file-pick-area--disabled" : ""}">
+          <input type="file" class="file-input" multiple style="display:none"${!isSecure ? " disabled" : ""}>
           <span class="file-pick-label">ファイルを選ぶ</span>
           <span class="file-pick-sub">DJI Fly のログ、GPX が選べます<br>複数まとめて選べます</span>
         </label>
@@ -62,12 +69,14 @@ export class RegisterSheet {
       </div>
     `;
     el.querySelector(".btn-close")!.addEventListener("click", () => this.callbacks.onClose());
-    const input = el.querySelector(".file-input") as HTMLInputElement;
-    const pickArea = el.querySelector(".file-pick-area") as HTMLElement;
-    pickArea.addEventListener("click", () => input.click());
-    input.addEventListener("change", () => {
-      if (input.files?.length) this.handleFiles(Array.from(input.files));
-    });
+    if (isSecure) {
+      const input = el.querySelector(".file-input") as HTMLInputElement;
+      const pickArea = el.querySelector(".file-pick-area") as HTMLElement;
+      pickArea.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        if (input.files?.length) this.handleFiles(Array.from(input.files));
+      });
+    }
   }
 
   private async handleFiles(files: File[]): Promise<void> {
