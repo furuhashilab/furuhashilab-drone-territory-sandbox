@@ -4,7 +4,7 @@ import type { Board, CellKey } from "../boards/types";
 import { cellExists } from "../boards/types";
 import type { Rules } from "./rules";
 import type { LogEvent, MoveEvent, Season, Team, GameState } from "./engine";
-import { replay } from "./engine";
+import { replay, neighbors, jstDate } from "./engine";
 import type { FlightRecord } from "../flightlog/types";
 
 // ログ登録の事前チェック結果
@@ -30,25 +30,6 @@ export type CellPrecheck = {
   cost: number;
   shortfall: number; // 不足ポイント（0 なら取れる）
 };
-
-// 日本時間の日付文字列（"YYYY-MM-DD"）
-function jstDate(isoStr: string): string {
-  const d = new Date(isoStr);
-  const jst = new Date(d.getTime() + 9 * 3600 * 1000);
-  return jst.toISOString().slice(0, 10);
-}
-
-// 隣接するマスのキー一覧
-function neighbors(board: Board, key: CellKey, adjacency: 4 | 8): CellKey[] {
-  const [r, c] = key.split(",").map(Number);
-  const deltas: [number, number][] =
-    adjacency === 4
-      ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
-      : [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-  return deltas
-    .map(([dr, dc]) => `${r + dr},${c + dc}` as CellKey)
-    .filter((k) => cellExists(board, k));
-}
 
 /** ログ登録の事前チェック */
 export function precheckLog(
@@ -85,7 +66,8 @@ export function precheckLog(
   const myLogs = activeLogs.filter((l) => l.user_id === userId);
   const overlap = myLogs.find((l) => {
     // [started_at, ended_at) が1秒でも重なるか（端がちょうど同じなら可）
-    return started_at < l.ended_at && ended_at > l.started_at;
+    return Date.parse(started_at) < Date.parse(l.ended_at) &&
+           Date.parse(ended_at) > Date.parse(l.started_at);
   });
   if (overlap) {
     return {
@@ -100,9 +82,10 @@ export function precheckLog(
     };
   }
 
-  // シーズン期間外
+  // シーズン期間外（タイムゾーンが混在しても正確に比較するため Date.parse を使う）
   const outsideSeason =
-    started_at < season.starts_at || started_at >= season.ends_at;
+    Date.parse(started_at) < Date.parse(season.starts_at) ||
+    Date.parse(started_at) >= Date.parse(season.ends_at);
 
   // 飛行時間 0 以下
   if (duration_sec <= 0) {

@@ -5,20 +5,21 @@ import type { FlightRecord } from "../flightlog/types";
 import type { LogEvent, MoveEvent, Season, Team } from "../game/engine";
 import { DEFAULT_RULES } from "../game/rules";
 
-// 架空の部員7人（実ログは置かない）
+// 架空の部員7人（実在の部員名と重ならないよう架空の名前を使う）
 const DEMO_MEMBERS: Member[] = [
-  { id: "demo-u1", display_name: "あき",   team_id: "A", role: "admin",  github_login: "demo-aki"   },
-  { id: "demo-u2", display_name: "ゆうと", team_id: "A", role: "member", github_login: "demo-yuto"  },
-  { id: "demo-u3", display_name: "はな",   team_id: "A", role: "member", github_login: "demo-hana"  },
-  { id: "demo-u4", display_name: "けんと", team_id: "A", role: "member", github_login: "demo-kento" },
-  { id: "demo-u5", display_name: "まい",   team_id: "B", role: "member", github_login: "demo-mai"   },
-  { id: "demo-u6", display_name: "りく",   team_id: "B", role: "member", github_login: "demo-riku"  },
-  { id: "demo-u7", display_name: "さくら", team_id: "B", role: "member", github_login: "demo-sakura"},
+  { id: "demo-u1", display_name: "フブキ",   team_id: "A", role: "admin",  github_login: "demo-fubuki"  },
+  { id: "demo-u2", display_name: "ライカ",   team_id: "A", role: "member", github_login: "demo-raika"   },
+  { id: "demo-u3", display_name: "ソラ",     team_id: "A", role: "member", github_login: "demo-sora"    },
+  { id: "demo-u4", display_name: "ミヅキ",   team_id: "A", role: "member", github_login: "demo-miduki"  },
+  { id: "demo-u5", display_name: "カナタ",   team_id: "B", role: "member", github_login: "demo-kanata"  },
+  { id: "demo-u6", display_name: "ツバサ",   team_id: "B", role: "member", github_login: "demo-tsubasa" },
+  { id: "demo-u7", display_name: "ハルト",   team_id: "B", role: "member", github_login: "demo-haruto"  },
 ];
 
+// Team A: 4人 → 補正なし（1/1）。Team B: 3人 → 4/3 補正
 const DEMO_TEAMS: Team[] = [
-  { id: "A", name: "Team A", color: "#378ADD", multiplier_num: 4, multiplier_den: 3 },
-  { id: "B", name: "Team B", color: "#D85A30", multiplier_num: 1, multiplier_den: 1 },
+  { id: "A", name: "Team A", color: "#378ADD", multiplier_num: 1, multiplier_den: 1 },
+  { id: "B", name: "Team B", color: "#D85A30", multiplier_num: 4, multiplier_den: 3 },
 ];
 
 const DEMO_SEASON: Season = {
