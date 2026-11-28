@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DJI ログ読み取りテスト</title>
+<style>
+/* VOICE: 実験ノートのように淡々と、結果だけをはっきり
+   IDEA: 計測器の検査票。上に1つのボタン、下に読み取った値の票
+   PICTURE: 大きなファイル選択ボタンと、ファイルごとの結果票
+   COLOUR and TYPE: コバルトの帯・白・黒。成功は緑ではなくコバルト、失敗は朱。system-ui
+   LAYOUT: 1列。スマホ幅で完結し、PC では 720px に収める */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131c,#e9ecf5);--sub:light-dark(#5a6070,#9aa2b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d6dcef,#262e48);--cobalt:#1240e0;--cobalt-ink:light-dark(#1240e0,#7d9bff);--bad:light-dark(#c2361c,#ff8a73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.strip{background:var(--cobalt);color:#fff;padding:20px max(5vw,16px) 22px}
+.strip h1{margin:0;font-size:clamp(24px,6vw,34px);line-height:1.15;text-wrap:balance}
+.strip p{margin:6px 0 0;font-size:15px;opacity:.92}
+main{max-width:720px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px;border:2px dashed var(--cobalt-ink);border-radius:14px;background:var(--zone);color:var(--cobalt-ink);font-size:19px;font-weight:700;cursor:pointer;text-align:center;padding:14px}
+.pick:focus-within{outline:3px solid var(--cobalt-ink);outline-offset:3px}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
+.note{color:var(--sub);font-size:14px;margin:10px 2px 0}
+.card{border:1px solid var(--line);border-radius:14px;margin-top:18px;overflow:hidden}
+.card h2{margin:0;padding:12px 16px;font-size:17px;line-height:1.4;background:var(--zone);overflow-wrap:anywhere}
+.verdict{padding:12px 16px 0;font-weight:700;font-size:17px}
+.verdict.ok{color:var(--cobalt-ink)}.verdict.ng{color:var(--bad)}
+.msg{padding:4px 16px 0;color:var(--sub);font-size:14px}
+table{width:100%;border-collapse:collapse;margin:8px 0 4px}
+th,td{padding:8px 16px;border-top:1px solid var(--line);text-align:left;vertical-align:top;font-size:15px}
+th{width:9.5em;color:var(--sub);font-weight:500;white-space:nowrap}
+td{overflow-wrap:anywhere}
+td.num{font-variant-numeric:tabular-nums}
+.match{color:var(--cobalt-ink);font-weight:700}.miss{color:var(--bad);font-weight:700}
+details{border-top:1px solid var(--line);padding:10px 16px}
+summary{cursor:pointer;color:var(--cobalt-ink);font-weight:600;min-height:32px}
+pre{overflow-x:auto;background:var(--zone);border-radius:8px;padding:10px;font-size:13px;line-height:1.45;margin:8px 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;padding:12px 16px 16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--cobalt-ink);background:transparent;color:var(--cobalt-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+button:focus-visible{outline:3px solid var(--cobalt-ink);outline-offset:2px}
+.how{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.how h2{font-size:17px;margin:0 0 6px}
+.how ol{margin:0;padding-left:1.3em}.how li{margin:4px 0}
+@media (prefers-reduced-motion:no-preference){.card{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header class="strip">
+  <h1>DJI ログ読み取りテスト</h1>
+  <p>Drone Territory：ブラウザだけで DJI の飛行ログの概要を読めるかの確認</p>
+</header>
+<main>
+  <label class="pick">
+    <input id="file" type="file" multiple>
+    <span>飛行ログを選ぶ</span>
+  </label>
+  <p class="note">選んだファイルはこの端末の中で読むだけで、どこにも送りません。このページは外部と通信しません。機体シリアル・離陸地点の座標・住所は読み飛ばし、画面にも出しません。</p>
+
+  <div id="results"></div>
+
+  <section class="how">
+    <h2>確かめ方</h2>
+    <ol>
+      <li>iPhone：「飛行ログを選ぶ」→「ブラウズ」→「この iPhone 内」→「DJI Fly」→「FlightRecords」から、ファイルを1つ以上選ぶ</li>
+      <li>DJI Fly の飛行記録の画面で、同じフライトの日時・飛行時間・距離を見て、ここに出た値と同じか比べる</li>
+      <li>結果は「報告用にコピー」で貼り付けられます（座標・シリアルは入りません）</li>
+    </ol>
+  </section>
+</main>
+<script type="module">
+/*@@PARSER@@*/
+
+{
+  // リポジトリのサンプル（PR #15 samples/dji/neo_2026-06-20_summary.json）の元ログ
+  const SAMPLE = {
+    sha256: "ac4abb94812e980e9647e08e10570e2b79b89db8d84df101cb84451211a3dffc",
+    started_at: "2026-06-20T23:51:37.922Z", duration_sec: 241, distance_m: 103.23981940746307,
+    max_height_m: 5, aircraft_name: "DJI Neo",
+  };
+  const jst = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const mmss = (sec) => `${Math.floor(sec / 60)}分${String(Math.round(sec % 60)).padStart(2, "0")}秒`;
+  const results = document.getElementById("results");
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function table(rows) {
+    const t = el("table");
+    for (const [k, v, num] of rows) {
+      const tr = el("tr"); tr.append(el("th", null, k));
+      const td = el("td", num ? "num" : null);
+      if (v instanceof Node) td.append(v); else td.textContent = v;
+      tr.append(td); t.append(tr);
+    }
+    return t;
+  }
+  async function sha256(buf) {
+    try {
+      const d = await crypto.subtle.digest("SHA-256", buf);
+      return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    } catch { return null; }
+  }
+  function copyButton(label, getText) {
+    const b = el("button", null, label);
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(getText()); b.textContent = "コピーしました"; }
+      catch { b.textContent = "コピーできませんでした（下の欄を長押しで選択）"; }
+      setTimeout(() => { b.textContent = label; }, 2500);
+    });
+    return b;
+  }
+
+  async function handle(file) {
+    const card = el("section", "card");
+    card.append(el("h2", null, file.name));
+    results.prepend(card);
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const kind = sniff(bytes);
+    const hash = await sha256(buf);
+    const base = [["ファイルサイズ", `${bytes.length.toLocaleString("ja-JP")} バイト`, true]];
+
+    if (kind !== "binary") {
+      card.append(el("p", "verdict ng", kind === "xml" ? "GPX（XML）のファイルです" : "JSON のファイルです"));
+      card.append(el("p", "msg", "このページは DJI の生ログの確認用です。DJI Fly の FlightRecords の中のファイルを選んでください。"));
+      card.append(table(base));
+      return;
+    }
+
+    let s;
+    try { s = readDjiSummary(buf); }
+    catch (e) {
+      card.append(el("p", "verdict ng", "読み取れませんでした"));
+      card.append(el("p", "msg", e instanceof NotDjiLogError ? e.message : `想定外のエラー：${e.message}`));
+      card.append(table(base));
+      report(card, file, { ok: false, reason: e.message, size: bytes.length });
+      return;
+    }
+
+    const rec = toFlightRecord(s, hash ?? "");
+    card.append(el("p", "verdict ok", "読み取れました"));
+    if (rec.warnings.length) card.append(el("p", "msg", `警告：${rec.warnings.join(" / ")}`));
+    const end = new Date(rec.ended_at);
+    card.append(table([
+      ["開始（日本時間）", jst.format(s.startedAt)],
+      ["終了（日本時間）", jst.format(end)],
+      ["飛行時間", `${mmss(s.durationSec)}（${s.durationSec} 秒）`, true],
+      ["飛行距離", `${s.distanceM.toFixed(1)} m`, true],
+      ["最高高度", `${s.maxHeightM.toFixed(1)} m（離陸地点から）`, true],
+      ["機種", s.productName ? `${s.productName}（コード ${s.productCode}）` : `不明（コード ${s.productCode}）`],
+      ["機体名", s.aircraftName || "（なし）"],
+      ["アプリ", `${s.appPlatform} / ${s.appVersion}`],
+      ["ログ形式", `version ${s.logVersion}`, true],
+      ["ポイント試算", `${Math.floor(s.durationSec / 60)} pt（1分 = 1pt、補正前）`, true],
+      ...base,
+      ["SHA-256", hash ? `${hash.slice(0, 16)}…` : "この環境では計算できません"],
+    ]));
+
+    if (hash === SAMPLE.sha256) {
+      const rows = [
+        ["started_at", rec.started_at === SAMPLE.started_at],
+        ["duration_sec", rec.duration_sec === SAMPLE.duration_sec],
+        ["distance_m", rec.distance_m === SAMPLE.distance_m],
+        ["max_height_m", rec.max_height_m === SAMPLE.max_height_m],
+        ["aircraft_name", rec.aircraft_name === SAMPLE.aircraft_name],
+      ].map(([k, ok]) => [k, el("span", ok ? "match" : "miss", ok ? "一致" : "不一致")]);
+      card.append(el("p", "msg", "リポジトリのサンプル（neo_2026-06-20）の元ログです。pydjirecord の結果と照合："));
+      card.append(table(rows));
+    }
+
+    const det = el("details");
+    det.append(el("summary", null, "FlightRecord（② の形式）を見る"));
+    const pre = el("pre", null, JSON.stringify(rec, null, 2));
+    det.append(pre, copyButton("FlightRecord をコピー", () => pre.textContent));
+    card.append(det);
+    report(card, file, {
+      ok: true, log_version: s.logVersion, product: s.productName ?? `code ${s.productCode}`,
+      app: `${s.appPlatform} ${s.appVersion}`, duration_sec: s.durationSec,
+      distance_m: Math.round(s.distanceM * 10) / 10, max_height_m: Math.round(s.maxHeightM * 10) / 10,
+      size: bytes.length, warnings: rec.warnings,
+    });
+  }
+
+  function report(card, file, data) {
+    const text = [
+      "【DJI ログ読み取りテスト】",
+      `結果: ${data.ok ? "成功" : "失敗"}${data.reason ? `（${data.reason}）` : ""}`,
+      `端末: ${navigator.userAgent}`,
+      ...Object.entries(data).filter(([k]) => !["ok", "reason"].includes(k))
+        .map(([k, v]) => `${k}: ${Array.isArray(v) ? (v.length ? v.join(" / ") : "なし") : v}`),
+    ].join("\n");
+    const a = el("div", "actions");
+    a.append(copyButton("報告用にコピー", () => text));
+    card.append(a);
+  }
+
+  document.getElementById("file").addEventListener("change", async (ev) => {
+    for (const f of ev.target.files) await handle(f);
+    ev.target.value = "";
+  });
+}
+</script>
+</body>
+</html>
