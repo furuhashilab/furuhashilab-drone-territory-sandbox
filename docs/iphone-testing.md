@@ -46,6 +46,65 @@ https://xxxx-xxxx-xxxx.trycloudflare.com
 
 ---
 
+---
+
+## 方法 C：Vercel（デモまでの仮公開）
+
+> **位置づけ**：個人アカウントの仮の置き場。誰でも URL を開けるようにするためのデモ用途に使う。
+> 正式な公開先は **GitHub Pages**（方法 B）。デモが終わったら切り替える。
+
+GitHub 連携は使わない。手元のフォルダから Vercel CLI で直接公開する。
+
+### 初回セットアップ（1回だけ）
+
+**1. Vercel CLI をインストール**
+
+```bash
+npm install -g vercel
+```
+
+**2. ログイン**
+
+```bash
+vercel login
+```
+
+ブラウザが開くので、個人の Vercel アカウントでログインする。
+
+**3. プロジェクトをリンク**
+
+```bash
+vercel link
+```
+
+対話形式で質問に答える（プロジェクト名は自由、既存のプロジェクトを再利用する場合はそのまま選ぶ）。
+完了すると `.vercel/project.json` が作られる。
+
+**4. `.vercel/` を Git に入れないようにする**
+
+`.gitignore` は他の PR が変更中のため触らない。代わりにローカルの除外リストに追加する。
+
+```bash
+echo ".vercel/" >> .git/info/exclude
+```
+
+### 公開する（デモのたびに）
+
+```bash
+npm run deploy
+```
+
+内部で `npm run build && vercel --prod` が動く。完了後にターミナルに URL が表示される。
+その URL を iPhone Safari で開けばデモができる。
+
+### 注意
+
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` を設定していない状態でビルドするため、LocalStore（デモ表示）で動く
+- `VITE_BASE_PATH` は設定不要（Vercel ではドメイン直下で動く）
+- Vercel の無料プランでは商用利用に制限あり。デモ期間が終わったら削除する
+
+---
+
 ## 方法 B：GitHub Pages（本番公開用）
 
 GitHub Pages に公開すると、部員全員が `https://furuhashilab.github.io/<repo名>/` から開ける。
