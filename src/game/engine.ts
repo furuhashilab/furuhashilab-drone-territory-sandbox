@@ -87,7 +87,7 @@ export type GameState = {
 };
 
 // 日本時間の日付文字列（"YYYY-MM-DD"）を返す
-function jstDate(isoStr: string): string {
+export function jstDate(isoStr: string): string {
   const d = new Date(isoStr);
   // JST = UTC+9
   const jst = new Date(d.getTime() + 9 * 3600 * 1000);
@@ -95,7 +95,7 @@ function jstDate(isoStr: string): string {
 }
 
 // 隣接するマスのキー一覧を返す（adjacency=4 or 8）
-function neighbors(board: Board, key: CellKey, adjacency: 4 | 8): CellKey[] {
+export function neighbors(board: Board, key: CellKey, adjacency: 4 | 8): CellKey[] {
   const [r, c] = key.split(",").map(Number);
   const deltas: [number, number][] =
     adjacency === 4
@@ -188,8 +188,8 @@ export function replay(
     ...moves.map((e) => ({ kind: "move" as const, event: e })),
   ];
   tagged.sort((a, b) => {
-    const ta = a.event.created_at, tb = b.event.created_at;
-    if (ta !== tb) return ta < tb ? -1 : 1;
+    const ta = Date.parse(a.event.created_at), tb = Date.parse(b.event.created_at);
+    if (ta !== tb) return ta - tb;
     return a.event.id < b.event.id ? -1 : 1;
   });
 
@@ -209,12 +209,15 @@ export function replay(
       // シーズン期間外
       let countedMinutes = 0;
       let outsideSeason = false;
-      if (log.started_at < season.starts_at || log.started_at >= season.ends_at) {
+      if (Date.parse(log.started_at) < Date.parse(season.starts_at) ||
+          Date.parse(log.started_at) >= Date.parse(season.ends_at)) {
         outsideSeason = true;
       }
 
       if (!outsideSeason) {
-        const flightMinutes = Math.floor(log.duration_sec / 60);
+        // 負・NaN は 0 分（ポイントが減らないようにする）
+        const rawSec = Number.isFinite(log.duration_sec) && log.duration_sec > 0 ? log.duration_sec : 0;
+        const flightMinutes = Math.floor(rawSec / 60);
         const dayKey = `${log.user_id}_${jstDate(log.started_at)}`;
         const usedToday = dailyMinutes[dayKey] ?? 0;
         const remainingCap = rules.dailyCapMinutes - usedToday;
@@ -249,7 +252,8 @@ export function replay(
       const key = move.cell_key;
 
       // シーズン期間外
-      if (move.created_at < season.starts_at || move.created_at >= season.ends_at) {
+      if (Date.parse(move.created_at) < Date.parse(season.starts_at) ||
+          Date.parse(move.created_at) >= Date.parse(season.ends_at)) {
         invalidMoves.push({ move_id: move.id, reason: "シーズン期間外" });
         continue;
       }

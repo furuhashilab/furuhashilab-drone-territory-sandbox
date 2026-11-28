@@ -106,6 +106,45 @@ describe("ログ登録のポイント計算", () => {
     const state = replay(b9f, season, TEAMS, logs, []);
     expect(state.points.A).toBe(25); // 0pt（変わらない）
   });
+
+  it("飛行時間が負のログは 0pt（ポイントが減らない）", () => {
+    const logs = [makeLog({ user_id: "u1", team_id: "A", duration_sec: -60, started_at: "2026-06-01T01:00:00Z" })];
+    const state = replay(b9f, BASE_SEASON, TEAMS, logs, []);
+    expect(state.points.A).toBe(25);
+  });
+
+  it("飛行時間が NaN のログは 0pt", () => {
+    const log = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-01T01:00:00Z" });
+    log.duration_sec = NaN;
+    const state = replay(b9f, BASE_SEASON, TEAMS, [log], []);
+    expect(state.points.A).toBe(25);
+  });
+
+  it("シーズン開始がJST表記でもUTC表記のログを期間内と判定する", () => {
+    // シーズン開始 "2026-12-15T00:00:00+09:00"（JST 0:00 = UTC 15:00前日）
+    // ログ started_at "2026-12-14T16:00:00.000Z"（UTC = JST 2026-12-15 01:00）
+    const season = {
+      ...BASE_SEASON,
+      starts_at: "2026-12-15T00:00:00+09:00",
+      ends_at: "2027-03-01T00:00:00+09:00",
+    };
+    const logs = [makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-12-14T16:00:00.000Z" })];
+    const state = replay(b9f, season, TEAMS, logs, []);
+    expect(state.points.A).toBe(25 + 15); // 期間内なので 15pt 加算
+  });
+
+  it("3人チーム（B: 4/3補正）・4人チーム（A: 1/1）で正しくポイント計算", () => {
+    // B が3人チーム（4/3）、A が4人チーム（1/1）
+    const teams3v4: Team[] = [
+      { id: "A", name: "Team A", color: "#378ADD", multiplier_num: 1, multiplier_den: 1 },
+      { id: "B", name: "Team B", color: "#D85A30", multiplier_num: 4, multiplier_den: 3 },
+    ];
+    const logA = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-01T01:00:00Z" });
+    const logB = makeLog({ user_id: "u2", team_id: "B", duration_sec: 15 * 60, started_at: "2026-06-01T01:00:00Z" });
+    const state = replay(b9f, BASE_SEASON, teams3v4, [logA, logB], []);
+    expect(state.points.A).toBe(25 + 15);         // 1/1: floor(15*1*1/1)=15
+    expect(state.points.B).toBe(25 + 20);         // 4/3: floor(15*1*4/3)=20
+  });
 });
 
 describe("陣取り操作", () => {
