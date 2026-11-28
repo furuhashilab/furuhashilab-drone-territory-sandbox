@@ -21,6 +21,22 @@ export function fmtHM(minutes: number): string {
   return `${h}時間${m}分`;
 }
 
+/**
+ * シーズンの期間を「◯年◯月〜◯月」で返す（例："2026年1月〜12月"）。
+ * 年をまたぐときは終わり側にも年を付ける（例："2025年11月〜2026年2月"）。
+ * 「あと N 日」より、いつからいつまでの開催かが一目で分かる。
+ */
+export function fmtSeasonRange(startIso: string, endIso: string): string {
+  const s = new Date(Date.parse(startIso) + JST_OFFSET_MS);
+  const e = new Date(Date.parse(endIso) + JST_OFFSET_MS);
+  const sy = s.getUTCFullYear();
+  const sm = s.getUTCMonth() + 1;
+  const ey = e.getUTCFullYear();
+  const em = e.getUTCMonth() + 1;
+  if (sy === ey) return `${sy}年${sm}月〜${em}月`;
+  return `${sy}年${sm}月〜${ey}年${em}月`;
+}
+
 /** ISO 文字列を JST の「M/D（曜）」で返す（例："11/28（土）"）。 */
 export function fmtDateJa(iso: string): string {
   const jst = new Date(Date.parse(iso) + JST_OFFSET_MS);

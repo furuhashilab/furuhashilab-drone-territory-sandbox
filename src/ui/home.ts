@@ -8,10 +8,11 @@ import type { Board } from "../boards/types";
 import type { GameState, Season, Team } from "../game/engine";
 import type { Rules } from "../game/rules";
 import { replay } from "../game/engine";
-import { getBoardSummary } from "../game/summary";
 import { GridBoard } from "./grid-board";
 import { CellSheet } from "./cell-sheet";
 import { LocalStore } from "../store/local";
+import { fmtSeasonRange } from "./format";
+import { SEASON_STARTS_AT, SEASON_ENDS_AT } from "../config/settings";
 
 // home から別画面（登録・戦績・メニュー）へ移るための入口。ルーターの navigate をつなぐ。
 export type HomeNav = {
@@ -179,12 +180,9 @@ export class HomeScreen {
     setText(".score-b .score-pts", String(this.state.points.B ?? 0));
     setText(".me-name", this.me.display_name);
 
-    // シーズン残り日数（summary が SEASON_ENDS_AT から数える）
-    const summary = getBoardSummary(this.state);
-    const seasonText = summary.seasonDaysLeft > 0
-      ? `第1シーズン・あと${summary.seasonDaysLeft}日`
-      : "第1シーズン・最終日";
-    setText(".season-text", seasonText);
+    // 第1シーズンの開催期間（settings の叩き台の日付から組み立てる）。
+    // 「あと N 日」より、いつからいつまでかが分かる期間表示にする。
+    setText(".season-text", `第1シーズン・${fmtSeasonRange(SEASON_STARTS_AT, SEASON_ENDS_AT)}`);
   }
 
   private onCellClick(key: string): void {

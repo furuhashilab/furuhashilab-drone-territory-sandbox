@@ -697,9 +697,11 @@
 .grass-dow { display: grid; grid-template-columns: repeat(7, 24px); gap: 5px; font-size: 11px; color: var(--text-sub); text-align: center; margin-bottom: 5px; }
 .grass-grid { display: grid; grid-template-columns: repeat(7, 24px); gap: 5px; }
 .grass-cell { width: 24px; height: 24px; border-radius: 5px; box-sizing: border-box; }
-.grass-l0, .grass-cell.grass-l0 { background: var(--surface-2); }
-.grass-l1, .grass-cell.grass-l1 { background: color-mix(in srgb, var(--team-a) 28%, var(--surface-2)); }
-.grass-l2, .grass-cell.grass-l2 { background: color-mix(in srgb, var(--team-a) 58%, var(--surface-2)); }
+/* 濃さの段階。空き（l0）も白のままだと背景に埋もれて見えにくいので、
+   うすいチーム青（team-a を少しだけ混ぜる）から始める。全体が青のグラデーションに見える。 */
+.grass-l0, .grass-cell.grass-l0 { background: color-mix(in srgb, var(--team-a) 14%, var(--surface-2)); }
+.grass-l1, .grass-cell.grass-l1 { background: color-mix(in srgb, var(--team-a) 40%, var(--surface-2)); }
+.grass-l2, .grass-cell.grass-l2 { background: color-mix(in srgb, var(--team-a) 68%, var(--surface-2)); }
 .grass-l3, .grass-cell.grass-l3 { background: var(--team-a); }
 .grass-cell.grass-future { background: transparent; border: 1px dashed var(--line); }
 .grass-cell.grass-today { outline: 2px solid var(--text); outline-offset: 2px; }
