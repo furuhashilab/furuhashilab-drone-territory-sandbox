@@ -113,6 +113,43 @@
   max-height: 100%;
 }
 
+/* 部屋名ラベル（MapLibre コンテナ上の HTML オーバーレイ） */
+.room-label {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  font-size: 8px;
+  font-family: var(--font-body);
+  color: var(--text-sub);
+  text-align: center;
+  white-space: nowrap;
+  /* 背景地図の上で読めるように輪郭を付ける */
+  text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg);
+  z-index: 1;
+}
+
+/* 自分のチームの目印 */
+.my-team-dot {
+  font-size: 7px;
+  vertical-align: middle;
+  margin-left: 4px;
+  color: var(--text-sub);
+}
+
+/* MapLibre の出典表示（配色をトークンに合わせる） */
+.maplibregl-ctrl-attrib {
+  font-size: 9px !important;
+  background: var(--glass) !important;
+  color: var(--text-sub) !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--text-sub) !important;
+}
+.maplibregl-ctrl-attrib-button {
+  background-color: var(--surface-2) !important;
+  opacity: 0.8 !important;
+}
+
 /* 下のボタン */
 .bottom-controls {
   display: flex;
@@ -270,6 +307,15 @@
   border-radius: var(--radius-control);
 }
 .confirm-log-date { font-size: var(--size-caption); color: var(--text-sub); }
+.confirm-log-aircraft { font-size: var(--size-caption); color: var(--text-sub); margin-top: 2px; }
+.confirm-log-label { font-size: var(--size-caption); color: var(--text-sub); margin-top: -4px; }
+.confirm-log-stats {
+  display: flex;
+  gap: 16px;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  margin: 4px 0 8px;
+}
 .confirm-log-duration {
   font-size: var(--size-display);
   font-family: var(--font-num);

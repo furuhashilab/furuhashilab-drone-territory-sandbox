@@ -74,9 +74,26 @@ export class HomeScreen {
     return overlay;
   }
 
+  // 単色 SVG アイコン（絵文字の代替）
+  private static readonly ICON_STATS = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="2" y="12" width="4" height="6" rx="1" fill="currentColor"/>
+    <rect x="8" y="8" width="4" height="10" rx="1" fill="currentColor"/>
+    <rect x="14" y="4" width="4" height="14" rx="1" fill="currentColor"/>
+  </svg>`;
+  private static readonly ICON_MENU = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="2" y="4.5" width="16" height="2" rx="1" fill="currentColor"/>
+    <rect x="2" y="9" width="16" height="2" rx="1" fill="currentColor"/>
+    <rect x="2" y="13.5" width="16" height="2" rx="1" fill="currentColor"/>
+  </svg>`;
+
   private buildLayout(): void {
     const myTeam = this.teams.find((t) => t.id === this.me.team_id);
     const teamColor = myTeam?.color ?? "var(--team-a)";
+    const myTeamId = this.me.team_id;
+
+    // 自チームの目印（小さな丸）
+    const myDotA = myTeamId === "A" ? ' <span class="my-team-dot" aria-label="自分">●</span>' : "";
+    const myDotB = myTeamId === "B" ? ' <span class="my-team-dot" aria-label="自分">●</span>' : "";
 
     this.el.innerHTML = `
       <div class="status-bar" role="status" aria-live="polite">
@@ -86,12 +103,12 @@ export class HomeScreen {
         </div>
         <div class="team-scores">
           <div class="score-a">
-            <span class="score-cells num">0</span><span class="score-label"> マス・A</span><br>
+            <span class="score-cells num">0</span><span class="score-label"> マス・A</span>${myDotA}<br>
             <span class="score-pts num">0</span><span class="score-label"> pt</span>
           </div>
           <div class="score-sep"></div>
           <div class="score-b">
-            <span class="score-cells num">0</span><span class="score-label"> マス・B</span><br>
+            <span class="score-cells num">0</span><span class="score-label"> マス・B</span>${myDotB}<br>
             <span class="score-pts num">0</span><span class="score-label"> pt</span>
           </div>
         </div>
@@ -99,9 +116,9 @@ export class HomeScreen {
       </div>
       <div class="board-wrap"></div>
       <div class="bottom-controls">
-        <button class="btn-icon stats-btn" aria-label="戦績">📊</button>
+        <button class="btn-icon stats-btn" aria-label="戦績">${HomeScreen.ICON_STATS}</button>
         <button class="btn-primary register-btn" style="background:${teamColor}">＋ 飛行ログを登録</button>
-        <button class="btn-icon menu-btn" aria-label="メニュー">☰</button>
+        <button class="btn-icon menu-btn" aria-label="メニュー">${HomeScreen.ICON_MENU}</button>
       </div>
       <div class="notification-area" aria-live="polite"></div>
     `;
