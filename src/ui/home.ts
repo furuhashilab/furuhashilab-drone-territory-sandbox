@@ -5,7 +5,7 @@ import type { Board } from "../boards/types";
 import type { GameState, Season, Team } from "../game/engine";
 import type { Rules } from "../game/rules";
 import { replay } from "../game/engine";
-import { BoardView } from "./board-view";
+import { MaplibreBoard } from "./maplibre-board";
 import { RegisterSheet } from "./register-sheet";
 import { CellSheet } from "./cell-sheet";
 import { StatsSheet } from "./stats-sheet";
@@ -14,7 +14,7 @@ import { LocalStore } from "../store/local";
 
 export class HomeScreen {
   private el: HTMLElement;
-  private boardView: BoardView;
+  private boardView: MaplibreBoard;
   private state: GameState;
   private registerSheet: RegisterSheet | null = null;
   private cellSheet: CellSheet;
@@ -40,7 +40,7 @@ export class HomeScreen {
     this.el.className = "home-screen";
     this.overlay = this.buildOverlay();
 
-    this.boardView = new BoardView(board, teams, rules, (key) => this.onCellClick(key));
+    this.boardView = new MaplibreBoard(board, teams, rules, (key) => this.onCellClick(key));
     this.cellSheet = new CellSheet(board, store, rules, teams, {
       onClaim: () => this.onClaimDone(),
       onClose: () => this.closeSheet(),
