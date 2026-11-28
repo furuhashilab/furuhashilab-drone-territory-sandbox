@@ -136,7 +136,7 @@
   color: var(--text-sub);
 }
 
-/* MapLibre の出典表示（配色をトークンに合わせる） */
+/* MapLibre の出典表示（配色をトークンに合わせ、最初から畳んだ状態にする） */
 .maplibregl-ctrl-attrib {
   font-size: 9px !important;
   background: var(--glass) !important;
@@ -148,6 +148,10 @@
 .maplibregl-ctrl-attrib-button {
   background-color: var(--surface-2) !important;
   opacity: 0.8 !important;
+}
+/* compact: true でも展開済みになる場合があるため CSS で初期状態を上書き */
+.maplibregl-ctrl-attrib:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner {
+  display: none !important;
 }
 
 /* 下のボタン */
@@ -209,6 +213,42 @@
 }
 
 /* ---- シート共通 ---- */
+
+/* シートの共通レイアウト・スライドアップアニメーション */
+.sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform var(--t-base) var(--ease-out);
+  z-index: 100;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sheet.open {
+  transform: translateY(0);
+}
+
+/* オーバーレイ（マスのシート以外で地図を暗くする） */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 90;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-base) var(--ease-out);
+}
+.sheet-overlay.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .sheet-header {
   display: flex;
   align-items: center;

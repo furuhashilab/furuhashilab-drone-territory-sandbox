@@ -42,13 +42,17 @@ export class MaplibreBoard {
   // 部屋名の HTML オーバーレイ（MapLibre のフォントに依存せず確実に表示するため）
   private roomLabelEls: Map<string, HTMLElement> = new Map();
   private dark: boolean;
+  private selectedKey: CellKey | null = null;
+  private onEmptyClick?: () => void;
 
   constructor(
     private board: Board,
     private teams: Team[],
     private rules: Rules,
     private onCellClick: ClickHandler,
+    onEmptyClick?: () => void,
   ) {
+    this.onEmptyClick = onEmptyClick;
     this.container = document.createElement("div");
     this.container.style.cssText = "width:100%;height:100%;position:relative;";
 
@@ -120,14 +124,15 @@ export class MaplibreBoard {
     const L = Math.hypot(...long), S = Math.hypot(...short);
     const azimuth = (Math.atan2(long[0], long[1]) * 180 / Math.PI + 360) % 360;
     const { clientWidth: W, clientHeight: H } = this.map.getContainer();
-    const landscape = W >= H, pad = 32;
+    // 余白を 12px にして盤面をできるだけ大きく収める（以前は 32px だった）
+    const landscape = W >= H, pad = 12;
     const bearing = landscape ? azimuth - 90 : azimuth - 180;
     const mpp = landscape
       ? Math.max(L / (W - pad * 2), S / (H - pad * 2))
       : Math.max(S / (W - pad * 2), L / (H - pad * 2));
     const center = this.toLngLat(this.board.totalCols / 2, this.board.totalRows / 2);
     const zoom = Math.log2(40075016.686 * Math.cos(center[1] * Math.PI / 180) / (512 * mpp));
-    this.map.jumpTo({ center, zoom: Math.min(zoom - 0.3, 22), bearing });
+    this.map.jumpTo({ center, zoom: Math.min(zoom, 22), bearing });
     // fitFloor 後に部屋名ラベルの位置を更新
     this.updateRoomLabelPositions();
   }
@@ -304,10 +309,27 @@ export class MaplibreBoard {
       },
     });
 
+    // 選んだマスの白い枠（ui-design.md 4.3）
+    this.map.addLayer({
+      id: "cells-selected",
+      type: "line",
+      source: "cells",
+      paint: {
+        "line-color": "rgba(255,255,255,1)",
+        "line-width": 2.5,
+        "line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0],
+      },
+    });
+
     // セルクリック
     this.map.on("click", "cells-fill", (e: { features?: Array<{ properties?: { key?: CellKey } }> }) => {
       const key = e.features?.[0]?.properties?.key;
       if (key) this.onCellClick(key);
+    });
+    // 地図の何もない所を押したときにシートを閉じる（ui-design.md 4.3）
+    this.map.on("click", (e) => {
+      const features = this.map.queryRenderedFeatures(e.point, { layers: ["cells-fill"] });
+      if (features.length === 0) this.onEmptyClick?.();
     });
     this.map.on("mouseenter", "cells-fill", () => { this.map.getCanvas().style.cursor = "pointer"; });
     this.map.on("mouseleave", "cells-fill", () => { this.map.getCanvas().style.cursor = ""; });
@@ -345,6 +367,18 @@ export class MaplibreBoard {
       const point = this.map.project(lngLat);
       el.style.left = `${point.x}px`;
       el.style.top = `${point.y}px`;
+    }
+  }
+
+  // 選んだマスを白い枠でハイライトする（ui-design.md 4.3）
+  selectCell(key: CellKey | null): void {
+    if (!this.ready) return;
+    if (this.selectedKey) {
+      this.map.setFeatureState({ source: "cells", id: this.selectedKey }, { selected: false });
+    }
+    this.selectedKey = key;
+    if (key) {
+      this.map.setFeatureState({ source: "cells", id: key }, { selected: true });
     }
   }
 
@@ -402,6 +436,7 @@ export class MaplibreBoard {
     window.removeEventListener("resize", () => this.fitFloor());
     this.roomLabelEls.forEach((el) => el.remove());
     this.roomLabelEls.clear();
+    this.selectedKey = null;
     this.map.remove();
   }
 }

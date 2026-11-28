@@ -21,6 +21,7 @@ export class HomeScreen {
   private statsSheet: StatsSheet;
   private menuSheet: MenuSheet;
   private activeSheet: HTMLElement | null = null;
+  private cellSheetOpen = false;
   private overlay: HTMLElement;
   private unsubscribe: (() => void) | null = null;
   private isDemo: boolean;
@@ -40,7 +41,7 @@ export class HomeScreen {
     this.el.className = "home-screen";
     this.overlay = this.buildOverlay();
 
-    this.boardView = new MaplibreBoard(board, teams, rules, (key) => this.onCellClick(key));
+    this.boardView = new MaplibreBoard(board, teams, rules, (key) => this.onCellClick(key), () => this.closeCellSheet());
     this.cellSheet = new CellSheet(board, store, rules, teams, {
       onClaim: () => this.onClaimDone(),
       onClose: () => this.closeSheet(),
@@ -175,13 +176,27 @@ export class HomeScreen {
   }
 
   private onCellClick(key: string): void {
-    this.closeSheet();
+    // 登録・戦績・メニューが開いているときはマスを選べない
+    if (this.activeSheet) return;
+    // ハイライトとシート内容を更新（シートが既に開いているときはそのまま切り替える）
+    this.boardView.selectCell(key);
     this.cellSheet.show(key, this.state, this.me.team_id);
-    this.openSheet(this.cellSheet.element);
+    if (!this.cellSheetOpen) {
+      this.cellSheetOpen = true;
+      requestAnimationFrame(() => this.cellSheet.element.classList.add("open"));
+    }
+  }
+
+  private closeCellSheet(): void {
+    if (this.cellSheetOpen) {
+      this.cellSheetOpen = false;
+      this.cellSheet.element.classList.remove("open");
+      this.boardView.selectCell(null);
+    }
   }
 
   private onClaimDone(): void {
-    this.closeSheet();
+    this.closeCellSheet();
     this.refresh();
   }
 
@@ -222,6 +237,8 @@ export class HomeScreen {
   }
 
   private openSheet(sheetEl: HTMLElement): void {
+    // 登録・戦績・メニューを開くときはセルシートを閉じる
+    this.closeCellSheet();
     this.activeSheet = sheetEl;
     this.overlay.classList.add("visible");
     // 次フレームで追加して transition を効かせる
