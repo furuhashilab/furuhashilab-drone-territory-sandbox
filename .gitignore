@@ -9,3 +9,5 @@
 # 依存関係・ビルド成果物（技術スタック決定後に追記）
 node_modules/
 dist/
+.vercel
+.env*

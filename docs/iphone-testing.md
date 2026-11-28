@@ -46,8 +46,6 @@ https://xxxx-xxxx-xxxx.trycloudflare.com
 
 ---
 
----
-
 ## 方法 C：Vercel（デモまでの仮公開）
 
 > **位置づけ**：個人アカウントの仮の置き場。誰でも URL を開けるようにするためのデモ用途に使う。
@@ -78,15 +76,8 @@ vercel link
 ```
 
 対話形式で質問に答える（プロジェクト名は自由、既存のプロジェクトを再利用する場合はそのまま選ぶ）。
-完了すると `.vercel/project.json` が作られる。
-
-**4. `.vercel/` を Git に入れないようにする**
-
-`.gitignore` は他の PR が変更中のため触らない。代わりにローカルの除外リストに追加する。
-
-```bash
-echo ".vercel/" >> .git/info/exclude
-```
+完了すると `.vercel/project.json` が作られる。  
+Vercel CLI が `.vercel` を `.gitignore` に自動追加するので、追加の作業は不要。
 
 ### 公開する（デモのたびに）
 
