@@ -21,12 +21,25 @@ test.beforeAll(() => {
   fs.mkdirSync(SS_DIR, { recursive: true });
 });
 
+// オンボーディング（intro→team→name）済みの状態を localStorage に仕込む。
+// これで goto("/") がホームに着く（ルーターは未参加だと intro へ送るため）。
+const ME_SEED = {
+  selfId: "e2e-self",
+  members: [{ member_id: "e2e-self", team: "A", display_name: "テスト", joined_at: "2026-01-01T00:00:00Z" }],
+};
+async function seedMember(page: import("@playwright/test").Page): Promise<void> {
+  await page.addInitScript((data) => {
+    localStorage.setItem("drone-territory-me", JSON.stringify(data));
+  }, ME_SEED);
+}
+
 test("ホーム画面が表示される（ライトモード）", async ({ browser }) => {
   const ctx = await browser.newContext({
     colorScheme: "light",
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
   // ステータスバーとボタンが存在する
@@ -42,6 +55,7 @@ test("ホーム画面が表示される（ダークモード）", async ({ brows
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
   await page.screenshot({ path: `${SS_DIR}/home_dark.png` });
@@ -54,6 +68,7 @@ test("登録シート：ファイル選択 → 確認 → 完了 の通しテス
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
 
@@ -101,6 +116,7 @@ test("ダークモードでの登録確認画面", async ({ browser }) => {
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
 
@@ -125,6 +141,7 @@ test("マスのシート：取れるマスをタップ →「このマスを取�
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
 
@@ -195,6 +212,7 @@ test("サンプルのボタンから登録できる", async ({ browser }) => {
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
 
@@ -234,6 +252,7 @@ test("取れるマスを選んだ状態のシート（ダークモード）", as
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 10_000 });
 

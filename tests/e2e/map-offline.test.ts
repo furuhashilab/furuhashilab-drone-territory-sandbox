@@ -20,6 +20,17 @@ test.beforeAll(() => {
   fs.mkdirSync(SS_DIR, { recursive: true });
 });
 
+// オンボーディング済みの状態を localStorage に仕込む（goto("/") がホームに着くように）
+const ME_SEED = {
+  selfId: "e2e-self",
+  members: [{ member_id: "e2e-self", team: "A", display_name: "テスト", joined_at: "2026-01-01T00:00:00Z" }],
+};
+async function seedMember(page: import("@playwright/test").Page): Promise<void> {
+  await page.addInitScript((data) => {
+    localStorage.setItem("drone-territory-me", JSON.stringify(data));
+  }, ME_SEED);
+}
+
 // localhost 以外へのリクエストをすべてブロックするルート設定
 async function blockExternalRequests(page: import("@playwright/test").Page): Promise<void> {
   await page.route("**", (route) => {
@@ -37,6 +48,7 @@ test("外部への通信をすべて失敗させてもマスが描かれマス�
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
 
   // localhost 以外をすべてブロック（GSI タイルも含む）
   await blockExternalRequests(page);
@@ -86,6 +98,7 @@ test("外部への通信をすべて失敗させてもマスが描かれるこ�
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await blockExternalRequests(page);
 
   await page.goto("/");
@@ -104,6 +117,7 @@ test("背景地図のタイルが失敗しても盤面が消えないこと", as
     ...REDUCED_MOTION_CONTEXT,
   });
   const page = await ctx.newPage();
+  await seedMember(page);
 
   // GSI タイルだけをブロック（他は通す）
   await page.route("https://cyberjapandata.gsi.go.jp/**", (route) => route.abort());
@@ -146,6 +160,7 @@ test("WebKit - ホーム画面（ライトモード）", async ({ browser }) => 
     reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 15_000 });
   await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
@@ -159,6 +174,7 @@ test("WebKit - ホーム画面（ダークモード）", async ({ browser }) => 
     reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 15_000 });
   await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
@@ -172,6 +188,7 @@ test("WebKit - 外部通信をブロックしてもホーム画面が表示さ�
     reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
+  await seedMember(page);
   await blockExternalRequests(page);
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 15_000 });

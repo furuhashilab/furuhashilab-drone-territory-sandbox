@@ -174,7 +174,7 @@ export class RegisterSheet {
           ${!p.canRegister ? `<p class="register-block">${this.blockReason(p)}</p>` : ""}
           <div class="confirm-breakdown">
             <div class="breakdown-row"><span>飛行 ${p.countedMinutes}分 × ${rules.pointsPerMinute}pt</span><span class="num">${p.countedMinutes * rules.pointsPerMinute}</span></div>
-            ${this.multiplierRow(p.earnedPoints, p.countedMinutes, rules.pointsPerMinute)}
+            ${this.multiplierRow(p)}
             <div class="breakdown-sep"></div>
             <div class="breakdown-row total"><span>チームに入るポイント</span><span class="num team-color">${p.earnedPoints} pt</span></div>
           </div>
@@ -220,13 +220,12 @@ export class RegisterSheet {
     return "登録できません";
   }
 
-  private multiplierRow(earnedPoints: number, countedMinutes: number, pointsPerMinute: number): string {
-    const base = countedMinutes * pointsPerMinute;
-    const diff = earnedPoints - base;
+  private multiplierRow(p: ReturnType<typeof precheckLog>): string {
+    const base = p.countedMinutes * this.season.rules.pointsPerMinute;
+    const diff = p.earnedPoints - base;
     if (diff === 0) return "";
-    const team = this.teams.find((t) => t.id === this.me.team_id);
-    if (!team) return "";
-    return `<div class="breakdown-row"><span>${team.multiplier_num}人チーム補正 ×${team.multiplier_num}/${team.multiplier_den}</span><span class="num">+${diff}</span></div>`;
+    // 人数補正は人数から計算した値（precheck が返す）をそのまま表示する
+    return `<div class="breakdown-row"><span>人数補正 ×${p.multiplierNum}/${p.multiplierDen}</span><span class="num">+${diff}</span></div>`;
   }
 
   private myTeamColor(): string {

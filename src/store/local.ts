@@ -1,25 +1,19 @@
 // LocalStore：localStorage だけで動く実装（デモ・開発用）
 // architecture.md 9章：Supabase の設定がないとき、または URL に ?demo があるとき
+//
+// 「自分が誰か」「どのチームに誰がいるか」は src/store/me.ts（オンボーディングで
+// 決めたメンバー情報）を正とする。架空メンバーは置かず、デモは 0 人から始まる。
 import type { Store, Me, Member, Result } from "./types";
 import type { FlightRecord } from "../flightlog/types";
 import type { LogEvent, MoveEvent, Season, Team } from "../game/engine";
 import { DEFAULT_RULES } from "../game/rules";
+import { getMe as getMyMember, listMembers } from "./me";
 
-// 架空の部員7人（実在の部員名と重ならないよう架空の名前を使う）
-const DEMO_MEMBERS: Member[] = [
-  { id: "demo-u1", display_name: "フブキ",   team_id: "A", role: "admin",  github_login: "demo-fubuki"  },
-  { id: "demo-u2", display_name: "ライカ",   team_id: "A", role: "member", github_login: "demo-raika"   },
-  { id: "demo-u3", display_name: "ソラ",     team_id: "A", role: "member", github_login: "demo-sora"    },
-  { id: "demo-u4", display_name: "ミヅキ",   team_id: "A", role: "member", github_login: "demo-miduki"  },
-  { id: "demo-u5", display_name: "カナタ",   team_id: "B", role: "member", github_login: "demo-kanata"  },
-  { id: "demo-u6", display_name: "ツバサ",   team_id: "B", role: "member", github_login: "demo-tsubasa" },
-  { id: "demo-u7", display_name: "ハルト",   team_id: "B", role: "member", github_login: "demo-haruto"  },
-];
-
-// Team A: 4人 → 補正なし（1/1）。Team B: 3人 → 4/3 補正
+// 人数補正は固定値ではなく人数から計算する（engine の calcTeamMultiplier）。
+// そのためチームは色と名前だけを持つ。
 const DEMO_TEAMS: Team[] = [
-  { id: "A", name: "Team A", color: "#378ADD", multiplier_num: 1, multiplier_den: 1 },
-  { id: "B", name: "Team B", color: "#D85A30", multiplier_num: 4, multiplier_den: 3 },
+  { id: "A", name: "Team A", color: "#378ADD" },
+  { id: "B", name: "Team B", color: "#D85A30" },
 ];
 
 const DEMO_SEASON: Season = {
@@ -34,7 +28,6 @@ const DEMO_SEASON: Season = {
 const STORAGE_KEY = "drone-territory-local";
 
 type StoreData = {
-  currentUserId: string;
   logs: LogEvent[];
   moves: MoveEvent[];
 };
@@ -46,7 +39,7 @@ function load(): StoreData {
   } catch {
     /* ignore */
   }
-  return { currentUserId: DEMO_MEMBERS[0].id, logs: [], moves: [] };
+  return { logs: [], moves: [] };
 }
 
 function save(data: StoreData): void {
@@ -61,6 +54,22 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+// me.ts の MemberInfo を、画面・エンジンが使う Member 形へ変換する。
+function toMember(m: { member_id: string; team: "A" | "B"; display_name: string; joined_at: string }): Member {
+  return {
+    id: m.member_id,
+    display_name: m.display_name || "（名前未設定）",
+    team_id: m.team,
+    role: "member",
+    github_login: "",
+    joined_at: m.joined_at,
+  };
+}
+
+function allMembers(): Member[] {
+  return [...listMembers("A"), ...listMembers("B")].map(toMember);
+}
+
 export class LocalStore implements Store {
   private listeners: Set<() => void> = new Set();
 
@@ -69,23 +78,28 @@ export class LocalStore implements Store {
   }
 
   async me(): Promise<Me | null> {
-    const data = load();
-    const member = DEMO_MEMBERS.find((m) => m.id === data.currentUserId);
-    return member ? { ...member } : null;
+    const m = getMyMember();
+    // 名前を決める前（チームだけ選んだ段階）はまだ確定とみなさない
+    if (!m || !m.display_name) return null;
+    return {
+      id: m.member_id,
+      display_name: m.display_name,
+      team_id: m.team,
+      role: "member",
+      github_login: "",
+    };
   }
 
   async signIn(): Promise<void> {
-    // LocalStore ではログイン不要（デモユーザーを切り替えるだけ）
+    // LocalStore ではログイン不要（オンボーディングでメンバー情報を作る）
   }
 
   async signOut(): Promise<void> {
-    const data = load();
-    data.currentUserId = DEMO_MEMBERS[0].id;
-    save(data);
+    // LocalStore ではサインアウトの概念はない（デモのやり直しは reset）
   }
 
   async loadSeason(): Promise<{ season: Season; teams: Team[]; members: Member[] }> {
-    return { season: DEMO_SEASON, teams: DEMO_TEAMS, members: DEMO_MEMBERS };
+    return { season: DEMO_SEASON, teams: DEMO_TEAMS, members: allMembers() };
   }
 
   async loadEvents(_seasonId: number): Promise<{ logs: LogEvent[]; moves: MoveEvent[] }> {
@@ -94,9 +108,9 @@ export class LocalStore implements Store {
   }
 
   async registerLog(record: FlightRecord): Promise<Result> {
+    const me = getMyMember();
+    if (!me || !me.display_name) return { ok: false, reason: "not_member" };
     const data = load();
-    const me = DEMO_MEMBERS.find((m) => m.id === data.currentUserId);
-    if (!me) return { ok: false, reason: "not_member" };
 
     // 重複チェック
     const activeLogs = data.logs.filter((l) => !l.voided_at);
@@ -105,22 +119,21 @@ export class LocalStore implements Store {
     }
 
     // 時間帯の重なりチェック
-    const myLogs = activeLogs.filter((l) => l.user_id === me.id);
+    const myLogs = activeLogs.filter((l) => l.user_id === me.member_id);
     const hasOverlap = myLogs.some(
       (l) => record.started_at < l.ended_at && record.ended_at > l.started_at,
     );
     if (hasOverlap) return { ok: false, reason: "overlap" };
 
-    const now = nowIso();
     const log: LogEvent = {
       id: newId(),
-      user_id: me.id,
-      team_id: me.team_id,
+      user_id: me.member_id,
+      team_id: me.team,
       file_sha256: record.file_sha256,
       started_at: record.started_at,
       ended_at: record.ended_at,
       duration_sec: record.duration_sec,
-      created_at: now,
+      created_at: nowIso(),
     };
     data.logs.push(log);
     save(data);
@@ -129,17 +142,16 @@ export class LocalStore implements Store {
   }
 
   async claim(cellKey: string): Promise<Result> {
+    const me = getMyMember();
+    if (!me || !me.display_name) return { ok: false, reason: "not_member" };
     const data = load();
-    const me = DEMO_MEMBERS.find((m) => m.id === data.currentUserId);
-    if (!me) return { ok: false, reason: "not_member" };
 
-    const now = nowIso();
     const move: MoveEvent = {
       id: newId(),
-      user_id: me.id,
-      team_id: me.team_id,
+      user_id: me.member_id,
+      team_id: me.team,
       cell_key: cellKey,
-      created_at: now,
+      created_at: nowIso(),
     };
     data.moves.push(move);
     save(data);
@@ -163,19 +175,18 @@ export class LocalStore implements Store {
     return { ok: true };
   }
 
-  // デモ専用：操作する人を切り替える
-  switchUser(userId: string): void {
-    const data = load();
-    data.currentUserId = userId;
-    save(data);
+  // デモ専用：操作する人の切り替えは廃止（メンバーは自分だけ）。
+  // メニューの既存 UI を壊さないため、メソッドは残して何もしない。
+  switchUser(_userId: string): void {
     this.notify();
   }
 
+  // 現在のメンバー一覧（メニューの表示などに使う）。
   static getMembers(): Member[] {
-    return DEMO_MEMBERS;
+    return allMembers();
   }
 
-  // デモ専用：全データをリセット
+  // デモ専用：この端末のログ・操作をリセットする（メンバー情報は me.reset() で別途消す）
   reset(): void {
     localStorage.removeItem(STORAGE_KEY);
     this.notify();

@@ -1,0 +1,106 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 2240,
+      "title": "紹介ページ（初めて開いたとき）",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "Team.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "チームを選ぶ",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "Name.dc.html",
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "名前を決める",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "Home.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "盤面（ホーム）",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "Confirm.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "登録（押すと完了の表示に変わる）",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "Stats.dc.html",
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "戦績：自分",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "StatsTeam.dc.html",
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "戦績：チーム",
+      "is_interactive": true,
+      "radius": 28
+    },
+    {
+      "file": "StatsHistory.dc.html",
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "戦績：ポイント履歴",
+      "is_interactive": true,
+      "radius": 28
+    }
+  ],
+  "annotations": [
+    {
+      "id": "head",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3680,
+      "text": "Drone Territory v1.0 画面案",
+      "kind": "title1"
+    },
+    {
+      "id": "memo",
+      "x": 470,
+      "y": 940,
+      "w": 460,
+      "text": "流れ：紹介 → チームを選ぶ（現況も見られる）→ 名前を決める（右端の画面）→ 盤面 → 登録 → 戦績。Play を押すとボタンで画面をたどれる。2回目からは紹介とチーム選びを飛ばして盤面が開く。登録は「今回の1本の手応え」、戦績は「いつでも見返す記録」。数値はすべてサンプル。色は Team A の青（#378ADD）と Team B の橙（#D85A30）だけ。",
+      "size": 24
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

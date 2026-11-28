@@ -3,8 +3,8 @@
 import type { Board, CellKey } from "../boards/types";
 import { cellExists } from "../boards/types";
 import type { Rules } from "./rules";
-import type { LogEvent, MoveEvent, Season, Team, GameState } from "./engine";
-import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes } from "./engine";
+import type { LogEvent, MoveEvent, Season, Team, GameState, MemberJoin } from "./engine";
+import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes, calcTeamMultiplier } from "./engine";
 import type { FlightRecord } from "../flightlog/types";
 
 // ログ登録の事前チェック結果
@@ -18,6 +18,8 @@ export type LogPrecheck = {
   dailyCapApplied: boolean;    // 上限で削られた
   remainingCapMinutes: number; // 今日の残り枠
   outsideSeason: boolean;
+  multiplierNum: number;       // 人数補正の分子（表示用。engine と同じ値）
+  multiplierDen: number;       // 人数補正の分母
 };
 
 // マス取得の事前チェック結果
@@ -41,8 +43,15 @@ export function precheckLog(
   existingLogs: LogEvent[],
   currentState: GameState,
   rules: Rules,
+  members: MemberJoin[] = [],
 ): LogPrecheck {
   const { started_at, ended_at, duration_sec, file_sha256 } = record;
+
+  // 人数補正（登録しようとしている「今」の人数で計算する）。engine と同じ calcTeamMultiplier を使う。
+  const headcounts: Record<string, number> = {};
+  for (const t of teams) headcounts[t.id] = 0;
+  for (const m of members) headcounts[m.team_id] = (headcounts[m.team_id] ?? 0) + 1;
+  const [multiplierNum, multiplierDen] = calcTeamMultiplier(headcounts, teamId);
 
   // 無効化されていないログの中で重複チェック
   const activeLogs = existingLogs.filter((l) => !l.voided_at);
@@ -59,6 +68,8 @@ export function precheckLog(
       dailyCapApplied: false,
       remainingCapMinutes: 0,
       outsideSeason: false,
+      multiplierNum,
+      multiplierDen,
     };
   }
 
@@ -79,6 +90,8 @@ export function precheckLog(
       dailyCapApplied: false,
       remainingCapMinutes: 0,
       outsideSeason: false,
+      multiplierNum,
+      multiplierDen,
     };
   }
 
@@ -97,6 +110,8 @@ export function precheckLog(
       dailyCapApplied: false,
       remainingCapMinutes: 0,
       outsideSeason,
+      multiplierNum,
+      multiplierDen,
     };
   }
 
@@ -116,9 +131,7 @@ export function precheckLog(
   const countedMinutes = outsideSeason ? 0 : Math.min(flightMinutes, remainingCapMinutes);
   const dailyCapApplied = !outsideSeason && flightMinutes > remainingCapMinutes;
 
-  const team = teams.find((t) => t.id === teamId);
-  const [num, den] = team ? [team.multiplier_num, team.multiplier_den] : [1, 1];
-  const earnedPoints = calcEarnedPoints(countedMinutes, rules, num, den);
+  const earnedPoints = calcEarnedPoints(countedMinutes, rules, multiplierNum, multiplierDen);
 
   void currentState; // 将来のチェックに使う
 
@@ -129,6 +142,8 @@ export function precheckLog(
     dailyCapApplied,
     remainingCapMinutes,
     outsideSeason,
+    multiplierNum,
+    multiplierDen,
   };
 }
 
@@ -221,6 +236,7 @@ export function computeState(
   teams: Team[],
   logs: LogEvent[],
   moves: MoveEvent[],
+  members: MemberJoin[] = [],
 ): GameState {
-  return replay(board, season, teams, logs, moves);
+  return replay(board, season, teams, logs, moves, members);
 }
