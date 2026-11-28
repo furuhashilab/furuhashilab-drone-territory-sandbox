@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint src tests",
-    "check": "tsc --noEmit && eslint src tests && vitest run && vite build"
+    "check": "tsc --noEmit && eslint src tests && vitest run && vite build",
+    "tunnel": "cloudflared tunnel --url http://localhost:5173"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
