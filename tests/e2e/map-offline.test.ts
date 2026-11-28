@@ -1,6 +1,8 @@
-// 外部通信なし・タイル失敗でも盤面が維持されることのテスト
-// 修正の核心（外部スタイルへの依存をなくし、setStyle を排除）が正しく動くことを確認する。
+// マス目盤面（地図なし）のテスト。
+// 外部通信を全部止めても盤面が描かれマスが取れること、マスが 24px 以上で全体が収まること、
+// 部屋名が重ならないことを確かめる。地図ライブラリ（canvas）は使わない。
 import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import * as path from "path";
 import * as fs from "fs";
 import { fileURLToPath } from "url";
@@ -20,179 +22,138 @@ test.beforeAll(() => {
   fs.mkdirSync(SS_DIR, { recursive: true });
 });
 
-// オンボーディング済みの状態を localStorage に仕込む（goto("/") がホームに着くように）
 const ME_SEED = {
   selfId: "e2e-self",
   members: [{ member_id: "e2e-self", team: "A", display_name: "テスト", joined_at: "2026-01-01T00:00:00Z" }],
 };
-async function seedMember(page: import("@playwright/test").Page): Promise<void> {
+async function seedMember(page: Page): Promise<void> {
   await page.addInitScript((data) => {
     localStorage.setItem("drone-territory-me", JSON.stringify(data));
   }, ME_SEED);
 }
 
-// localhost 以外へのリクエストをすべてブロックするルート設定
-async function blockExternalRequests(page: import("@playwright/test").Page): Promise<void> {
+async function blockExternalRequests(page: Page): Promise<void> {
   await page.route("**", (route) => {
     const url = route.request().url();
-    if (url.startsWith("http://localhost") || url.startsWith("http://127.0.0.1")) {
-      return route.continue();
-    }
+    if (url.startsWith("http://localhost") || url.startsWith("http://127.0.0.1")) return route.continue();
     return route.abort();
   });
 }
 
-test("外部への通信をすべて失敗させてもマスが描かれマスを取れること（ライトモード）", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    ...REDUCED_MOTION_CONTEXT,
-  });
+// ログを登録してホームに戻る（登録画面経由）
+async function registerAndReturn(page: Page): Promise<void> {
+  await page.locator(".register-btn").click();
+  await page.waitForSelector(".register-screen", { timeout: 5_000 });
+  await page.locator("input.file-input").setInputFiles(FIXTURE);
+  await page.waitForSelector(".reg-rich-body", { timeout: 10_000 });
+  await page.locator(".reg-register-btn").click();
+  await page.waitForSelector(".reg-go-home", { timeout: 10_000 });
+  await page.locator(".reg-go-home").click();
+  await page.waitForSelector(".home-screen", { timeout: 5_000 });
+}
+
+test("外部通信を全部止めても、マスが描かれて1つ取れる（ライトモード）", async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: "light", ...REDUCED_MOTION_CONTEXT });
   const page = await ctx.newPage();
   await seedMember(page);
-
-  // localhost 以外をすべてブロック（GSI タイルも含む）
   await blockExternalRequests(page);
 
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 15_000 });
 
-  // MapLibre の canvas が表示されていること（盤面が出ている）
-  await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
+  // マス目盤面が描かれている（canvas ではなく DOM のマス）
+  await expect(page.locator(".grid-board-inner")).toBeVisible({ timeout: 10_000 });
+  expect(await page.locator(".grid-cell").count()).toBeGreaterThan(0);
 
-  // 外部通信なしの状態でホーム画面のスクリーンショット
   await page.screenshot({ path: `${SS_DIR}/home_light_offline.png` });
 
-  // ログを登録してマスを取る（外部通信なしでも動くこと）
-  await page.locator(".register-btn").click();
-  await page.waitForSelector(".register-sheet", { timeout: 5_000 });
-  const fileInput = page.locator("input.file-input");
-  await fileInput.setInputFiles(FIXTURE);
-  await page.waitForSelector(".confirm-body", { timeout: 10_000 });
-  await page.locator(".register-sheet .register-btn").click();
-  await page.waitForSelector(".done-body", { timeout: 10_000 });
-  await page.locator(".go-claim-btn").click();
-  await page.waitForSelector(".home-screen", { timeout: 5_000 });
+  await registerAndReturn(page);
 
-  // testClickCell フックが使えるまで待つ
+  // テストフックで取れるマス（5,1）をクリック
   await page.waitForFunction(
     () => typeof (window as Window & { __testClickCell?: (key: string) => void }).__testClickCell === "function",
     { timeout: 5_000 },
   );
-
-  // 取れるマス（Team A 基地に隣接する 5,1）をクリック
-  await page.evaluate(() => {
-    (window as unknown as { __testClickCell: (key: string) => void }).__testClickCell("5,1");
-  });
+  await page.evaluate(() => (window as unknown as { __testClickCell: (key: string) => void }).__testClickCell("5,1"));
   await page.waitForTimeout(400);
 
-  // セルシートが開いてマスを取るボタンが表示されること
   const claimBtn = page.locator(".claim-btn:not([disabled])");
   await expect(claimBtn).toBeVisible({ timeout: 3_000 });
 
   await ctx.close();
 });
 
-test("外部への通信をすべて失敗させてもマスが描かれること（ダークモード）", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    colorScheme: "dark",
-    ...REDUCED_MOTION_CONTEXT,
-  });
+test("外部通信を全部止めても盤面が描かれる（ダークモード）", async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: "dark", ...REDUCED_MOTION_CONTEXT });
   const page = await ctx.newPage();
   await seedMember(page);
   await blockExternalRequests(page);
 
   await page.goto("/");
   await page.waitForSelector(".home-screen", { timeout: 15_000 });
-  await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
-
-  // ダークモード・外部通信なしのスクリーンショット
+  await expect(page.locator(".grid-board-inner")).toBeVisible({ timeout: 10_000 });
   await page.screenshot({ path: `${SS_DIR}/home_dark_offline.png` });
+  await ctx.close();
+});
+
+test("iPhone 縦：盤面全体が画面に収まり、マスが 24px 以上", async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: "light", ...REDUCED_MOTION_CONTEXT });
+  const page = await ctx.newPage();
+  await seedMember(page);
+  await page.goto("/");
+  await page.waitForSelector(".grid-board-inner", { timeout: 15_000 });
+
+  const cell = await page.locator(".grid-cell").first().boundingBox();
+  expect(cell!.width).toBeGreaterThanOrEqual(24);
+
+  // 盤面全体が画面の幅・高さに収まっている（収まるときはスクロールしない）
+  const board = await page.locator(".grid-board").boundingBox();
+  const inner = await page.locator(".grid-board-inner").boundingBox();
+  expect(inner!.width).toBeLessThanOrEqual(board!.width + 1);
+  expect(inner!.height).toBeLessThanOrEqual(board!.height + 1);
 
   await ctx.close();
 });
 
-test("背景地図のタイルが失敗しても盤面が消えないこと", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    ...REDUCED_MOTION_CONTEXT,
-  });
+test("PC 幅（1280px）：盤面全体が収まり、マスが 24px 以上", async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: "light", reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await seedMember(page);
-
-  // GSI タイルだけをブロック（他は通す）
-  await page.route("https://cyberjapandata.gsi.go.jp/**", (route) => route.abort());
-
   await page.goto("/");
-  await page.waitForSelector(".home-screen", { timeout: 15_000 });
+  await page.waitForSelector(".grid-board-inner", { timeout: 15_000 });
 
-  // タイルが失敗しても canvas は表示されたまま
-  await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
+  const cell = await page.locator(".grid-cell").first().boundingBox();
+  expect(cell!.width).toBeGreaterThanOrEqual(24);
 
-  // ログを登録してマスも取れること
-  await page.locator(".register-btn").click();
-  await page.waitForSelector(".register-sheet", { timeout: 5_000 });
-  await page.locator("input.file-input").setInputFiles(FIXTURE);
-  await page.waitForSelector(".confirm-body", { timeout: 10_000 });
-  await page.locator(".register-sheet .register-btn").click();
-  await page.waitForSelector(".done-body", { timeout: 10_000 });
-  await page.locator(".go-claim-btn").click();
-  await page.waitForSelector(".home-screen", { timeout: 5_000 });
+  const board = await page.locator(".grid-board").boundingBox();
+  const inner = await page.locator(".grid-board-inner").boundingBox();
+  expect(inner!.width).toBeLessThanOrEqual(board!.width + 1);
+  expect(inner!.height).toBeLessThanOrEqual(board!.height + 1);
 
-  await page.waitForFunction(
-    () => typeof (window as Window & { __testClickCell?: (key: string) => void }).__testClickCell === "function",
-    { timeout: 5_000 },
+  await page.screenshot({ path: `${SS_DIR}/home_pc_light.png` });
+  await ctx.close();
+});
+
+test("部屋名が重ならない", async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: "light", ...REDUCED_MOTION_CONTEXT });
+  const page = await ctx.newPage();
+  await seedMember(page);
+  await page.goto("/");
+  await page.waitForSelector(".grid-room-label", { timeout: 15_000 });
+
+  const boxes = await page.locator(".grid-room-label").evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    }),
   );
-  await page.evaluate(() => {
-    (window as unknown as { __testClickCell: (key: string) => void }).__testClickCell("5,1");
-  });
-  await page.waitForTimeout(400);
-
-  // 盤面のクリックが使えること（盤面が消えていないこと）
-  await expect(page.locator(".claim-btn:not([disabled])")).toBeVisible({ timeout: 3_000 });
-
-  await ctx.close();
-});
-
-// WebKit + iPhone 15 設定でのホーム画面スクリーンショット（webkit-iphone15 プロジェクトで自動的に実行される）
-test("WebKit - ホーム画面（ライトモード）", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    reducedMotion: "reduce",
-  });
-  const page = await ctx.newPage();
-  await seedMember(page);
-  await page.goto("/");
-  await page.waitForSelector(".home-screen", { timeout: 15_000 });
-  await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: `${SS_DIR}/home_light_webkit.png` });
-  await ctx.close();
-});
-
-test("WebKit - ホーム画面（ダークモード）", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    colorScheme: "dark",
-    reducedMotion: "reduce",
-  });
-  const page = await ctx.newPage();
-  await seedMember(page);
-  await page.goto("/");
-  await page.waitForSelector(".home-screen", { timeout: 15_000 });
-  await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: `${SS_DIR}/home_dark_webkit.png` });
-  await ctx.close();
-});
-
-test("WebKit - 外部通信をブロックしてもホーム画面が表示されること", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    colorScheme: "light",
-    reducedMotion: "reduce",
-  });
-  const page = await ctx.newPage();
-  await seedMember(page);
-  await blockExternalRequests(page);
-  await page.goto("/");
-  await page.waitForSelector(".home-screen", { timeout: 15_000 });
-  await expect(page.locator(".board-wrap canvas")).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: `${SS_DIR}/home_light_webkit_offline.png` });
+  expect(boxes.length).toBeGreaterThan(1);
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      const overlap = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      expect(overlap, `部屋名 ${i} と ${j} が重なっている`).toBe(false);
+    }
+  }
   await ctx.close();
 });

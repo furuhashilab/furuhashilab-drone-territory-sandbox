@@ -1,5 +1,5 @@
-// home 画面：既存の HomeScreen（盤面・登録・戦績・メニュー）をそのまま呼ぶ薄い入口。
-// 見た目や中身は B の担当。ここでは「動いているものを壊さない」ことだけを守る。
+// home 画面：マス目盤面のホーム（HomeScreen）を描く入口。
+// 下のボタンからは、ルーターで register / stats-me 画面へ移る。
 import type { RouterContext } from "../router";
 import { LocalStore } from "../../store/local";
 import { HomeScreen } from "../home";
@@ -9,8 +9,7 @@ import { b9f } from "../../boards/b9f";
 let home: HomeScreen | null = null;
 let loginEl: HTMLElement | null = null;
 
-export async function mount(root: HTMLElement, _ctx: RouterContext): Promise<void> {
-  void _ctx;
+export async function mount(root: HTMLElement, ctx: RouterContext): Promise<void> {
   const store = new LocalStore();
 
   const me = await store.me();
@@ -23,7 +22,10 @@ export async function mount(root: HTMLElement, _ctx: RouterContext): Promise<voi
   }
 
   const { season, teams, members } = await store.loadSeason();
-  home = new HomeScreen(store, b9f, season, teams, members, me, season.rules);
+  home = new HomeScreen(store, b9f, season, teams, members, me, season.rules, {
+    openRegister: () => ctx.navigate("register"),
+    openStats: () => ctx.navigate("stats-me"),
+  });
   root.appendChild(home.element);
 }
 

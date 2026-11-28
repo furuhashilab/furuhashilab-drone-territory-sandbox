@@ -62,13 +62,21 @@ export type CellState = {
 };
 
 // ポイント履歴の1件
+// 画面（戦績：ポイント履歴）はこの1件から文言とアイコンを作る。
+// ルール計算はすべて replay の中で終わらせ、画面側で点数を計算し直さない。
 export type PointHistoryEntry = {
-  user_id: string;
+  user_id: string;     // 出来事を起こした人（初期マスは "" ＝人なし）
   team_id: string;
-  when: string;        // created_at
-  reason: "log" | "claim" | "room_bonus";
+  when: string;        // created_at（初期マスはシーズン開始時刻）
+  reason: "log" | "claim" | "room_bonus" | "base"; // base＝初期マス（開始ポイント）
   delta: number;       // 増減（正または負）
   note: string;        // 説明
+  // --- 表示用の追加情報（省略可。履歴画面が文言・アイコンに使う） ---
+  cellKey?: CellKey;   // claim：取った／奪ったマス
+  roomLabel?: string;  // claim / room_bonus：部屋名
+  stolen?: boolean;    // claim：相手のマスを奪ったか（空きマス取得なら false）
+  victimTeam?: string; // claim(stolen)：奪った相手チームの ID
+  minutes?: number;    // log：ポイントに数えた分数
 };
 
 // 無効になった操作の記録
@@ -90,6 +98,13 @@ export type GameState = {
     countedMinutes: number;
     earnedPoints: number;
     claimedCells: number;
+  }>;
+  // ログ1件ごとの結果（戦績：自分の「最近のフライト」で上限表示に使う）。
+  // キーは LogEvent.id。上限や倍率の判定はここ（engine）だけで行う。
+  perLog: Record<string, {
+    countedMinutes: number; // ポイントに数えた分数
+    earnedPoints: number;   // そのログで入ったポイント
+    capped: boolean;        // 1日の上限で飛行時間の一部が数えられなかったか
   }>;
 };
 
@@ -157,6 +172,15 @@ export function calcCellCost(owner: string | null, rules: Rules): number {
 }
 
 /**
+ * 今あるポイントで、空きマスをあと何マス取れるか（登録完了画面の「マス N つ分」用）。
+ * これは取得の規則（コスト）を使う目安なので、画面で割り算を書かずにここに置く。
+ */
+export function maxNeutralClaims(points: number, rules: Rules): number {
+  if (rules.costNeutral <= 0) return 0;
+  return Math.max(0, Math.floor(points / rules.costNeutral));
+}
+
+/**
  * 今日の残り枠（分）を計算する。
  * logsToday: 同じユーザー・同じ日（JST）・無効でないログを created_at 順に並べたもの。
  * engine.ts の replay と同じ累積方式で計算する。
@@ -195,6 +219,7 @@ export function replay(
   const roomBonusAwarded: Record<string, Set<string>> = {};
   const capturedRooms: Record<string, string | null> = {};
   const memberStats: Record<string, { countedMinutes: number; earnedPoints: number; claimedCells: number }> = {};
+  const perLog: Record<string, { countedMinutes: number; earnedPoints: number; capped: boolean }> = {};
 
   // 全マスを初期化
   for (const room of board.rooms) {
@@ -208,13 +233,25 @@ export function replay(
     capturedRooms[room.id] = null;
   }
 
-  // 基地の初期所有権
+  // 基地の初期所有権と開始ポイント
   for (const team of teams) {
     points[team.id] = rules.startPoints;
     cellCount[team.id] = 0;
     const baseCells = board.bases[team.id] ?? [];
     for (const k of baseCells) {
       cells[k] = { owner: team.id, taken_by: null, taken_at: null };
+    }
+    // 開始ポイントも履歴の1件にする（初期マス）。
+    // こうすると「履歴の増減の合計 ＝ 今の残高」が成り立つ（戦績：ポイント履歴のテスト）。
+    if (rules.startPoints !== 0) {
+      history.push({
+        user_id: "",
+        team_id: team.id,
+        when: season.starts_at,
+        reason: "base",
+        delta: rules.startPoints,
+        note: "開始ポイント",
+      });
     }
   }
 
@@ -271,6 +308,8 @@ export function replay(
         outsideSeason = true;
       }
 
+      // 上限で飛行時間の一部が数えられなかったか（期間内のときだけ意味を持つ）
+      let capped = false;
       if (!outsideSeason) {
         // 負・NaN は 0 分（ポイントが減らないようにする）
         const rawSec = Number.isFinite(log.duration_sec) && log.duration_sec > 0 ? log.duration_sec : 0;
@@ -280,6 +319,7 @@ export function replay(
         const remainingCap = rules.dailyCapMinutes - usedToday;
         countedMinutes = Math.min(flightMinutes, Math.max(0, remainingCap));
         dailyMinutes[dayKey] = usedToday + countedMinutes;
+        capped = flightMinutes > countedMinutes;
       }
 
       const [num, den] = calcTeamMultiplier(headcountsAt(log.created_at), log.team_id);
@@ -291,6 +331,7 @@ export function replay(
       }
       memberStats[log.user_id].countedMinutes += countedMinutes;
       memberStats[log.user_id].earnedPoints += earned;
+      perLog[log.id] = { countedMinutes, earnedPoints: earned, capped };
 
       history.push({
         user_id: log.user_id,
@@ -298,6 +339,7 @@ export function replay(
         when: log.created_at,
         reason: "log",
         delta: earned,
+        minutes: countedMinutes,
         note: outsideSeason
           ? `シーズン期間外（${log.started_at}）`
           : `${countedMinutes}分 × ${rules.pointsPerMinute}pt × ${num}/${den}`,
@@ -343,8 +385,9 @@ export function replay(
         continue;
       }
 
-      // コスト
-      const cost = calcCellCost(cell.owner, rules);
+      // コスト（空きマスか相手マスかで変わる）。奪取かどうかは取る前の所有者で決まる。
+      const prevOwner = cell.owner; // null＝空きマス、相手チーム ID＝奪取
+      const cost = calcCellCost(prevOwner, rules);
       const teamPoints = points[move.team_id] ?? 0;
       if (teamPoints < cost) {
         invalidMoves.push({ move_id: move.id, reason: `ポイント不足（必要 ${cost}pt、残り ${teamPoints}pt）` });
@@ -361,17 +404,22 @@ export function replay(
       }
       memberStats[move.user_id].claimedCells += 1;
 
+      // 部屋の制圧チェック
+      const room = cellRoom(board, key);
+      const stolen = prevOwner !== null && prevOwner !== move.team_id;
+
       history.push({
         user_id: move.user_id,
         team_id: move.team_id,
         when: move.created_at,
         reason: "claim",
         delta: -cost,
+        cellKey: key,
+        roomLabel: room?.label,
+        stolen,
+        victimTeam: stolen ? prevOwner : undefined,
         note: `${key} を取得（${cost}pt）`,
       });
-
-      // 部屋の制圧チェック
-      const room = cellRoom(board, key);
       if (room) {
         const wasCapturing = checkRoomCapture(board, rules, cells, room.id, move.team_id);
         if (wasCapturing) {
@@ -393,6 +441,7 @@ export function replay(
               when: move.created_at,
               reason: "room_bonus",
               delta: rules.roomBonus,
+              roomLabel: room.label,
               note: `${room.label} 制圧ボーナス`,
             });
           }
@@ -426,5 +475,5 @@ export function replay(
 
   updateCellCount();
 
-  return { cells, points, cellCount, capturedRooms, history, invalidMoves, memberStats };
+  return { cells, points, cellCount, capturedRooms, history, invalidMoves, memberStats, perLog };
 }

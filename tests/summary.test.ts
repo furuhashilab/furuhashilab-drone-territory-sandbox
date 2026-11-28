@@ -17,6 +17,7 @@ function makeState(cellCount: Record<string, number>, cells: GameState["cells"] 
     history: [],
     invalidMoves: [],
     memberStats: {},
+    perLog: {},
   };
 }
 
