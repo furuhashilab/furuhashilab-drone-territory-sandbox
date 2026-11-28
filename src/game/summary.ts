@@ -3,7 +3,8 @@
 //
 // ルールは engine.ts にあるものを呼ぶだけにする。
 // 点数やコスト、マス数の計算をここで書き直さない（ルールの二重化はしない）。
-import type { GameState } from "./engine";
+import type { GameState, ShieldState } from "./engine";
+import { shieldOf } from "./engine";
 import { BOARD_LAYOUT, isBase } from "./board-layout";
 import { listMembers } from "../store/me";
 import type { TeamId } from "../store/me";
@@ -16,6 +17,7 @@ export type CellSummary = {
   room: string;
   owner: TeamId | null; // null = なし（空きマス）
   isBase: boolean;
+  shield: ShieldState;  // none / full / cracked（盾の印に使う）
 };
 
 export type BoardSummary = {
@@ -47,7 +49,7 @@ export function getBoardSummary(state: GameState, opts: { now?: Date } = {}): Bo
 
   const grid: CellSummary[] = Object.values(BOARD_LAYOUT).map((c) => {
     const owner = (state.cells[c.id]?.owner ?? null) as TeamId | null;
-    return { id: c.id, row: c.row, col: c.col, room: c.room, owner, isBase: isBase(c.id) };
+    return { id: c.id, row: c.row, col: c.col, room: c.room, owner, isBase: isBase(c.id), shield: shieldOf(state.cells[c.id]) };
   });
 
   return {

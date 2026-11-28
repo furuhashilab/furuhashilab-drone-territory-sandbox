@@ -5,7 +5,7 @@
 // 決めたメンバー情報）を正とする。架空メンバーは置かず、デモは 0 人から始まる。
 import type { Store, Me, Member, Result } from "./types";
 import type { FlightRecord } from "../flightlog/types";
-import type { LogEvent, MoveEvent, Season, Team } from "../game/engine";
+import type { LogEvent, MoveEvent, MoveAction, Season, Team } from "../game/engine";
 import { DEFAULT_RULES } from "../game/rules";
 import { getMe as getMyMember, listMembers } from "./me";
 
@@ -142,6 +142,20 @@ export class LocalStore implements Store {
   }
 
   async claim(cellKey: string): Promise<Result> {
+    return this.addMove(cellKey, "claim");
+  }
+
+  async missile(cellKey: string): Promise<Result> {
+    return this.addMove(cellKey, "missile");
+  }
+
+  async shield(cellKey: string): Promise<Result> {
+    return this.addMove(cellKey, "shield");
+  }
+
+  // 操作（取る・ミサイル・シールド）を1件保存する。可否と結果は engine の replay が判定するので、
+  // ここでは種類（action）を添えて記録するだけ（ルールの二重化をしない）。
+  private async addMove(cellKey: string, action: MoveAction): Promise<Result> {
     const me = getMyMember();
     if (!me || !me.display_name) return { ok: false, reason: "not_member" };
     const data = load();
@@ -151,6 +165,7 @@ export class LocalStore implements Store {
       user_id: me.member_id,
       team_id: me.team,
       cell_key: cellKey,
+      action,
       created_at: nowIso(),
     };
     data.moves.push(move);
@@ -184,6 +199,50 @@ export class LocalStore implements Store {
   // 現在のメンバー一覧（メニューの表示などに使う）。
   static getMembers(): Member[] {
     return allMembers();
+  }
+
+  // デモ用に置く「相手チームの動き」のマス（b9f 固定のレイアウト）。
+  // 基地のとなりから廊下を数マスだけ。部屋（廊下は22×2マス）は取りきらない。
+  // コストは costNeutral×5マス = 25pt で、相手の開始ポイント（startPoints=25）で賄える。
+  private demoOpponentCells(opponent: "A" | "B"): string[] {
+    return opponent === "B"
+      ? ["5,20", "6,20", "5,19", "6,19", "5,18"]
+      : ["5,1", "6,1", "5,2", "6,2", "5,3"];
+  }
+
+  /** デモ用の相手チームの動きが、すでに置かれているか。 */
+  hasDemoOpponent(): boolean {
+    return load().moves.some((m) => m.demo);
+  }
+
+  /**
+   * デモ用：相手チーム（自分と反対のチーム）が基地のとなりから数マス取った状態を作る。
+   * 架空メンバーは作らない（相手の人数は 0 のまま、マスだけを置く）。
+   * 何度押しても増えないよう、すでに置いてあれば何もしない（1回だけ有効）。
+   * reset() でゲームの保存ごと消える。
+   * 戻り値：新しく置いたら true、すでにあって何もしなければ false。
+   */
+  seedDemoOpponent(): boolean {
+    const me = getMyMember();
+    if (!me || !me.display_name) return false;
+    const data = load();
+    if (data.moves.some((m) => m.demo)) return false; // 1回だけ
+    const opponent: "A" | "B" = me.team === "A" ? "B" : "A";
+    this.demoOpponentCells(opponent).forEach((cell, i) => {
+      data.moves.push({
+        id: newId(),
+        user_id: `demo-${opponent}`,
+        team_id: opponent,
+        cell_key: cell,
+        action: "claim",
+        demo: true,
+        // シーズン開始直後・実際の操作より前の時刻にして、相手の開始ポイントで取れるようにする。
+        created_at: `2026-01-05T00:00:${String(i).padStart(2, "0")}Z`,
+      });
+    });
+    save(data);
+    this.notify();
+    return true;
   }
 
   // デモ専用：この端末のログ・操作をリセットする（メンバー情報は me.reset() で別途消す）

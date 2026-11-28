@@ -3,8 +3,8 @@
 import type { Board, CellKey } from "../boards/types";
 import { cellExists } from "../boards/types";
 import type { Rules } from "./rules";
-import type { LogEvent, MoveEvent, Season, Team, GameState, MemberJoin } from "./engine";
-import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes, calcTeamMultiplier } from "./engine";
+import type { LogEvent, MoveEvent, Season, Team, GameState, MemberJoin, MissileCheck, ShieldCheck } from "./engine";
+import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes, calcTeamMultiplier, shieldOf, checkMissile, checkShield } from "./engine";
 import type { FlightRecord } from "../flightlog/types";
 
 // ログ登録の事前チェック結果
@@ -25,7 +25,8 @@ export type LogPrecheck = {
 // マス取得の事前チェック結果
 export type CellPrecheck = {
   canClaim: boolean;
-  reason?: "not_found" | "base" | "own" | "not_adjacent" | "insufficient_points";
+  // shielded＝シールドがあるので普通には奪えない（ミサイルでのみ傷を付けられる）
+  reason?: "not_found" | "base" | "own" | "shielded" | "not_adjacent" | "insufficient_points";
   owner: string | null;
   takenBy: string | null;
   takenAt: string | null;
@@ -199,6 +200,20 @@ export function precheckCell(
     };
   }
 
+  // シールドのある相手マスは普通には奪えない（engine の claim 判定と同じ）。
+  // 傷を付けられるのはミサイルだけ（precheckMissile を使う）。
+  if (shieldOf(cell) !== "none") {
+    return {
+      canClaim: false,
+      reason: "shielded",
+      owner,
+      takenBy: cell?.taken_by ?? null,
+      takenAt: cell?.taken_at ?? null,
+      cost: calcCellCost(owner, rules),
+      shortfall: 0,
+    };
+  }
+
   // 隣接チェック
   const adj = neighbors(board, key, rules.adjacency);
   const hasAdjacentOwn = adj.some((k) => state.cells[k]?.owner === teamId);
@@ -227,6 +242,31 @@ export function precheckCell(
     cost,
     shortfall,
   };
+}
+
+/**
+ * ミサイルの事前チェック。判定は engine の checkMissile に任せ、ここは現在の GameState を
+ * 渡して呼ぶだけ（ルールの二重化をしない）。画面はこの結果でボタンと確認文言を作る。
+ */
+export function precheckMissile(
+  board: Board,
+  rules: Rules,
+  key: CellKey,
+  teamId: string,
+  state: GameState,
+): MissileCheck {
+  return checkMissile(board, rules, key, teamId, state.cells, state.points[teamId] ?? 0);
+}
+
+/** シールドの事前チェック。判定は engine の checkShield に任せる。 */
+export function precheckShield(
+  board: Board,
+  rules: Rules,
+  key: CellKey,
+  teamId: string,
+  state: GameState,
+): ShieldCheck {
+  return checkShield(board, rules, key, teamId, state.cells, state.points[teamId] ?? 0);
 }
 
 // precheck 用に現在の GameState を計算する便利関数

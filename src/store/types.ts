@@ -40,6 +40,10 @@ export interface Store {
   loadEvents(seasonId: number): Promise<{ logs: LogEvent[]; moves: MoveEvent[] }>;
   registerLog(record: FlightRecord): Promise<Result>;
   claim(cellKey: string): Promise<Result>;
+  // ミサイル：相手のマスを撃つ。シールド：自分のマスを守る。
+  // claim と同じく操作を1件保存するだけ。可否と結果は engine の replay が判定する。
+  missile(cellKey: string): Promise<Result>;
+  shield(cellKey: string): Promise<Result>;
   subscribe(seasonId: number, onChange: () => void): () => void;
   voidLog(logId: string, reason: string): Promise<Result>;
 }

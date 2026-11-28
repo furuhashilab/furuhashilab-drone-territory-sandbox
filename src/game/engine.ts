@@ -19,12 +19,22 @@ export type LogEvent = {
   voided_at?: string;  // あれば無効
 };
 
+// 陣取り操作の種類。
+// - claim ：マスを取る／奪う（従来の操作）。隣接が必要。
+// - missile：相手のマスを撃つ。隣接は不要。中立に戻す／シールドを削る。
+// - shield ：自分のマスを守る。普通の奪取を防ぐ（ミサイルでのみ壊れる）。
+export type MoveAction = "claim" | "missile" | "shield";
+
 // 陣取り操作イベント（moves テーブルの1行に対応）
 export type MoveEvent = {
   id: string;
   user_id: string;
   team_id: string;
   cell_key: CellKey;
+  // 省略時は "claim"（従来のマス取得）。古い保存データとの互換のため任意にしてある。
+  action?: MoveAction;
+  // デモ用に自動で置いた操作（相手チームの動きの再現）。履歴にその旨を残す。
+  demo?: boolean;
   created_at: string;  // サーバーの時刻（順序の基準）
 };
 
@@ -54,29 +64,48 @@ export type MemberJoin = {
   joined_at: string; // ISO 8601
 };
 
+// シールドの状態。
+// - none    ：シールドなし
+// - full    ：無傷（ミサイル1発でひびが入る）
+// - cracked ：ひび（ミサイルもう1発で壊れ、マスは相手のまま none に戻る）
+// 時間では消えない。壊されるまで残る（docs/requirements-v1.0.md U-20）。
+export type ShieldState = "none" | "full" | "cracked";
+
 // マスの状態
 export type CellState = {
   owner: string | null;    // チームID または null（空きマス）
   taken_by: string | null; // 最後に取ったユーザーID
   taken_at: string | null; // 最後に取った時刻
+  // シールドの状態。省略時は none（最小構成の GameState を作るテスト等との互換のため任意）。
+  shield?: ShieldState;
 };
 
 // ポイント履歴の1件
 // 画面（戦績：ポイント履歴）はこの1件から文言とアイコンを作る。
 // ルール計算はすべて replay の中で終わらせ、画面側で点数を計算し直さない。
+// ミサイルが当たったときの結果。
+// - neutralized  ：シールドなし → マスが中立に戻った
+// - cracked      ：シールド無傷 → ひびが入った（マスは相手のまま）
+// - broke_shield ：シールドひび → シールドが壊れた（マスは相手のまま、none に戻る）
+export type MissileOutcome = "neutralized" | "cracked" | "broke_shield";
+
 export type PointHistoryEntry = {
-  user_id: string;     // 出来事を起こした人（初期マスは "" ＝人なし）
+  user_id: string;     // 出来事を起こした人（初期マス・撃たれた側は "" ＝人なし）
   team_id: string;
   when: string;        // created_at（初期マスはシーズン開始時刻）
-  reason: "log" | "claim" | "room_bonus" | "base"; // base＝初期マス（開始ポイント）
-  delta: number;       // 増減（正または負）
+  // base＝初期マス（開始ポイント）。missile＝撃った側、missile_hit＝撃たれた側（増減なし）。
+  reason: "log" | "claim" | "room_bonus" | "base" | "missile" | "shield" | "missile_hit";
+  delta: number;       // 増減（正または負。missile_hit は 0）
   note: string;        // 説明
   // --- 表示用の追加情報（省略可。履歴画面が文言・アイコンに使う） ---
-  cellKey?: CellKey;   // claim：取った／奪ったマス
-  roomLabel?: string;  // claim / room_bonus：部屋名
+  cellKey?: CellKey;   // claim / missile / shield：対象のマス
+  roomLabel?: string;  // claim / room_bonus / missile / shield：部屋名
   stolen?: boolean;    // claim：相手のマスを奪ったか（空きマス取得なら false）
-  victimTeam?: string; // claim(stolen)：奪った相手チームの ID
+  victimTeam?: string; // claim(stolen) / missile：対象（奪った・撃った相手）チームの ID
+  byTeam?: string;     // missile_hit：撃ってきた相手チームの ID
+  missileResult?: MissileOutcome; // missile / missile_hit：当たった結果
   minutes?: number;    // log：ポイントに数えた分数
+  demo?: boolean;      // claim：デモ用に自動で置いた操作（履歴で「デモ用」と分かるように）
 };
 
 // 無効になった操作の記録
@@ -171,6 +200,145 @@ export function calcCellCost(owner: string | null, rules: Rules): number {
   return owner === null ? rules.costNeutral : rules.costSteal;
 }
 
+/** そのマスのシールド状態（未設定は none）。 */
+export function shieldOf(cell: CellState | undefined): ShieldState {
+  return cell?.shield ?? "none";
+}
+
+/** そのマスが基地（初期マス）かどうか。 */
+function isBaseCell(board: Board, key: CellKey): boolean {
+  return Object.values(board.bases).flat().includes(key);
+}
+
+// ミサイル・シールドの判定は、engine のこの2関数だけに置く。
+// replay（実際の適用）も precheck（事前チェック）も画面も、ここを呼ぶだけにして
+// ルールを二重に書かない（CLAUDE.md）。state は変えない純粋関数。
+
+export type MissileFailReason = "not_found" | "base" | "not_enemy" | "insufficient_points";
+
+export type MissileCheck = {
+  canFire: boolean;
+  reason?: MissileFailReason;
+  cost: number;
+  owner: string | null;       // 対象の所有者（相手チーム ID）
+  shield: ShieldState;        // 対象の今のシールド状態
+  outcome?: MissileOutcome;   // 当たったときの結果（canFire のときだけ）
+  shortfall: number;          // 不足ポイント（0 なら足りている）
+};
+
+/**
+ * ミサイルを撃てるか判定し、当たったときの結果を返す。
+ * - 相手チームのマスだけ撃てる（中立・自分・基地は撃てない）。隣接は不要。
+ * - コストは rules.missileCost。チームのポイントが足りないと撃てない。
+ */
+export function checkMissile(
+  board: Board,
+  rules: Rules,
+  key: CellKey,
+  teamId: string,
+  cells: Record<CellKey, CellState>,
+  teamPoints: number,
+): MissileCheck {
+  const cost = rules.missileCost;
+  const cell = cells[key];
+  const owner = cell?.owner ?? null;
+  const shield = shieldOf(cell);
+  const base = { cost, owner, shield, shortfall: 0 };
+
+  if (!cellExists(board, key)) return { canFire: false, reason: "not_found", ...base };
+  if (isBaseCell(board, key)) return { canFire: false, reason: "base", ...base };
+  // 相手チームのマス以外（中立・自分）は撃てない
+  if (owner === null || owner === teamId) return { canFire: false, reason: "not_enemy", ...base };
+
+  const shortfall = Math.max(0, cost - teamPoints);
+  if (shortfall > 0) return { canFire: false, reason: "insufficient_points", ...base, shortfall };
+
+  // 当たった結果は今のシールド状態で決まる。
+  const outcome: MissileOutcome =
+    shield === "none" ? "neutralized" : shield === "full" ? "cracked" : "broke_shield";
+  return { canFire: true, ...base, outcome };
+}
+
+export type ShieldFailReason = "not_found" | "base" | "not_own" | "already_shielded" | "insufficient_points";
+
+export type ShieldCheck = {
+  canCast: boolean;
+  reason?: ShieldFailReason;
+  cost: number;
+  owner: string | null;
+  shield: ShieldState;
+  shortfall: number;
+};
+
+/**
+ * シールドを張れるか判定する。
+ * - 自分のマスだけ（基地は除く。基地はミサイルで撃てないので張る意味がない）。
+ * - すでにシールドがある（無傷でも、ひびでも）マスには張れない。壊れたあとは張り直せる。
+ * - コストは rules.shieldCost。
+ */
+export function checkShield(
+  board: Board,
+  rules: Rules,
+  key: CellKey,
+  teamId: string,
+  cells: Record<CellKey, CellState>,
+  teamPoints: number,
+): ShieldCheck {
+  const cost = rules.shieldCost;
+  const cell = cells[key];
+  const owner = cell?.owner ?? null;
+  const shield = shieldOf(cell);
+  const base = { cost, owner, shield, shortfall: 0 };
+
+  if (!cellExists(board, key)) return { canCast: false, reason: "not_found", ...base };
+  if (isBaseCell(board, key)) return { canCast: false, reason: "base", ...base };
+  if (owner !== teamId) return { canCast: false, reason: "not_own", ...base };
+  if (shield !== "none") return { canCast: false, reason: "already_shielded", ...base };
+
+  const shortfall = Math.max(0, cost - teamPoints);
+  if (shortfall > 0) return { canCast: false, reason: "insufficient_points", ...base, shortfall };
+
+  return { canCast: true, ...base };
+}
+
+// invalidMoves に残す日本語の理由（replay 用）。
+function missileReasonText(r: MissileFailReason, key: CellKey, cost: number, teamPoints: number): string {
+  switch (r) {
+    case "not_found": return `マスが存在しません（${key}）`;
+    case "base": return `基地は撃てません（${key}）`;
+    case "not_enemy": return `相手チームのマスではありません（${key}）`;
+    case "insufficient_points": return `ポイント不足（必要 ${cost}pt、残り ${teamPoints}pt）`;
+  }
+}
+function shieldReasonText(r: ShieldFailReason, key: CellKey, cost: number, teamPoints: number): string {
+  switch (r) {
+    case "not_found": return `マスが存在しません（${key}）`;
+    case "base": return `基地にはシールドを張れません（${key}）`;
+    case "not_own": return `自分のマスではありません（${key}）`;
+    case "already_shielded": return `すでにシールドがあります（${key}）`;
+    case "insufficient_points": return `ポイント不足（必要 ${cost}pt、残り ${teamPoints}pt）`;
+  }
+}
+
+/**
+ * ミサイルの出来事の文言。撃った側（victim=false）と撃たれた側（victim=true）で言い方を変える。
+ * 例（撃った側）：「研究室A のマスを中立に戻した」
+ * 例（撃たれた側）：「Team A がミサイルで 研究室A のマスを中立に戻した」
+ */
+function missileNote(
+  outcome: MissileOutcome,
+  roomLabel: string | undefined,
+  victim: boolean,
+  byTeam: string,
+): string {
+  const where = `${roomLabel ?? "マス"} のマス`;
+  const what =
+    outcome === "neutralized" ? `${where}を中立に戻した`
+    : outcome === "cracked" ? `${where}のシールドにひびを入れた`
+    : `${where}のシールドを壊した`;
+  return victim ? `Team ${byTeam} がミサイルで ${what}` : what;
+}
+
 /**
  * 今あるポイントで、空きマスをあと何マス取れるか（登録完了画面の「マス N つ分」用）。
  * これは取得の規則（コスト）を使う目安なので、画面で割り算を書かずにここに置く。
@@ -226,7 +394,7 @@ export function replay(
     for (let r = room.row; r < room.row + room.rows; r++) {
       for (let c = room.col; c < room.col + room.cols; c++) {
         const k: CellKey = `${r},${c}`;
-        cells[k] = { owner: null, taken_by: null, taken_at: null };
+        cells[k] = { owner: null, taken_by: null, taken_at: null, shield: "none" };
       }
     }
     roomBonusAwarded[room.id] = new Set();
@@ -239,7 +407,7 @@ export function replay(
     cellCount[team.id] = 0;
     const baseCells = board.bases[team.id] ?? [];
     for (const k of baseCells) {
-      cells[k] = { owner: team.id, taken_by: null, taken_at: null };
+      cells[k] = { owner: team.id, taken_by: null, taken_at: null, shield: "none" };
     }
     // 開始ポイントも履歴の1件にする（初期マス）。
     // こうすると「履歴の増減の合計 ＝ 今の残高」が成り立つ（戦績：ポイント履歴のテスト）。
@@ -356,6 +524,84 @@ export function replay(
         continue;
       }
 
+      const action: MoveAction = move.action ?? "claim";
+      const roomOf = cellRoom(board, key);
+
+      // ---- ミサイル：相手のマスを撃つ（隣接不要）。中立に戻す／シールドを削る ----
+      if (action === "missile") {
+        const chk = checkMissile(board, rules, key, move.team_id, cells, points[move.team_id] ?? 0);
+        if (!chk.canFire) {
+          invalidMoves.push({ move_id: move.id, reason: missileReasonText(chk.reason!, key, chk.cost, points[move.team_id] ?? 0) });
+          continue;
+        }
+        const victim = chk.owner!; // canFire のときは必ず相手チーム
+        const outcome = chk.outcome!; // canFire のときは必ず結果がある
+        points[move.team_id] = (points[move.team_id] ?? 0) - chk.cost;
+
+        if (outcome === "neutralized") {
+          // シールドなし → マスが中立に戻る（部屋ボーナスは返さない）
+          cells[key] = { owner: null, taken_by: null, taken_at: null, shield: "none" };
+        } else if (outcome === "cracked") {
+          // シールド無傷 → ひび。マスは相手のまま
+          cells[key] = { ...cells[key], shield: "cracked" };
+        } else {
+          // シールドひび → 壊れる。マスは相手のまま、シールドなしに戻る（同じ1発では中立に戻さない）
+          cells[key] = { ...cells[key], shield: "none" };
+        }
+        updateCellCount();
+
+        // 撃った側（−cost）。中立に戻した・ひびを入れた・壊したで文言が変わる。
+        history.push({
+          user_id: move.user_id,
+          team_id: move.team_id,
+          when: move.created_at,
+          reason: "missile",
+          delta: -chk.cost,
+          cellKey: key,
+          roomLabel: roomOf?.label,
+          victimTeam: victim,
+          missileResult: outcome,
+          note: missileNote(outcome, roomOf?.label, false, move.team_id),
+        });
+        // 撃たれた側にも残す（増減なし）。相手チームの履歴に出す。
+        history.push({
+          user_id: "",
+          team_id: victim,
+          when: move.created_at,
+          reason: "missile_hit",
+          delta: 0,
+          cellKey: key,
+          roomLabel: roomOf?.label,
+          byTeam: move.team_id,
+          missileResult: outcome,
+          note: missileNote(outcome, roomOf?.label, true, move.team_id),
+        });
+        continue;
+      }
+
+      // ---- シールド：自分のマスを守る ----
+      if (action === "shield") {
+        const chk = checkShield(board, rules, key, move.team_id, cells, points[move.team_id] ?? 0);
+        if (!chk.canCast) {
+          invalidMoves.push({ move_id: move.id, reason: shieldReasonText(chk.reason!, key, chk.cost, points[move.team_id] ?? 0) });
+          continue;
+        }
+        points[move.team_id] = (points[move.team_id] ?? 0) - chk.cost;
+        cells[key] = { ...cells[key], shield: "full" };
+        history.push({
+          user_id: move.user_id,
+          team_id: move.team_id,
+          when: move.created_at,
+          reason: "shield",
+          delta: -chk.cost,
+          cellKey: key,
+          roomLabel: roomOf?.label,
+          note: `${roomOf?.label ?? "マス"} のマスにシールドを張った`,
+        });
+        continue;
+      }
+
+      // ---- 以下は claim（マスを取る／奪う） ----
       // マスが存在しない
       if (!cellExists(board, key)) {
         invalidMoves.push({ move_id: move.id, reason: `マスが存在しません（${key}）` });
@@ -374,6 +620,13 @@ export function replay(
       // 自チームのマスはすでに自分のもの
       if (cell.owner === move.team_id) {
         invalidMoves.push({ move_id: move.id, reason: `自チームのマスです（${key}）` });
+        continue;
+      }
+
+      // シールドのあるマス（無傷でも、ひびでも）は普通には奪えない。
+      // シールドに傷を付けられるのはミサイルだけ（checkMissile）。
+      if (shieldOf(cell) !== "none") {
+        invalidMoves.push({ move_id: move.id, reason: `シールドがあるので奪えません（${key}）` });
         continue;
       }
 
@@ -418,7 +671,8 @@ export function replay(
         roomLabel: room?.label,
         stolen,
         victimTeam: stolen ? prevOwner : undefined,
-        note: `${key} を取得（${cost}pt）`,
+        demo: move.demo || undefined,
+        note: `${key} を取得（${cost}pt）${move.demo ? "（デモ用）" : ""}`,
       });
       if (room) {
         const wasCapturing = checkRoomCapture(board, rules, cells, room.id, move.team_id);

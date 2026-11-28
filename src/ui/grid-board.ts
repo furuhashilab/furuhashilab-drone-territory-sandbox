@@ -7,10 +7,13 @@
 // マスの行・列は board-layout.ts（getBoardSummary と同じ出どころ）を使う。
 // マスの ID とつながりは engine と同じ "行,列" のまま。ここでは変えない。
 import type { Board, CellKey } from "../boards/types";
-import type { GameState, Team } from "../game/engine";
+import type { GameState, Team, ShieldState, MissileOutcome } from "../game/engine";
+import { shieldOf } from "../game/engine";
 import type { Rules } from "../game/rules";
 import { BOARD_LAYOUT, isBase, roomName } from "../game/board-layout";
 import { precheckCell } from "../game/precheck";
+import { playMissileFx, playShieldFx } from "./board-effects";
+import type { Pt } from "./board-effects";
 
 type GridBoardCallbacks = {
   onCellClick: (key: CellKey) => void;
@@ -22,10 +25,29 @@ type GridBoardCallbacks = {
 const MIN_CELL = 24;
 const MAX_CELL = 44;
 
+// 盾の印（SF の防御フィールド風）。六角形の外枠と内側の格子。
+// ひびのときは .cracked を付けると、CSS 側でひびの線を見せ、光を弱めてちらつかせる。
+// 色は CSS（currentColor）で与える＝ tokens.css の変数だけを使う。
+const SHIELD_MARK_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <polygon class="s-hex" points="12,2 21,7 21,17 12,22 3,17 3,7" />
+    <polygon class="s-hex-in" points="12,6 17.2,9 17.2,15 12,18 6.8,15 6.8,9" />
+    <path class="s-crack" d="M12 3 L13 11 L9 14 L14 21" />
+  </svg>`;
+
+// 「視差効果を減らす」がオンか。オンなら演出を出さず、結果だけをすぐ出す。
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export class GridBoard {
   private el: HTMLElement; // 外枠（はみ出すときはここがスクロールする）
   private inner: HTMLElement; // 盤面そのもの（px 固定）
+  private fxLayer: HTMLElement; // 演出（ミサイル・シールド）を重ねる層
   private cellEls = new Map<CellKey, HTMLElement>();
+  private shieldEls = new Map<CellKey, HTMLElement>(); // マスごとの盾の印（あるときだけ作る）
   private roomEls: { box: HTMLElement; label: HTMLElement; room: Board["rooms"][number] }[] = [];
   private resizeObserver: ResizeObserver | null = null;
   private transposed = false;
@@ -43,6 +65,10 @@ export class GridBoard {
     this.inner = document.createElement("div");
     this.inner.className = "grid-board-inner";
     this.el.appendChild(this.inner);
+    // 演出の層はマスの上に重ねる（操作は通す＝pointer-events:none は CSS 側）。
+    this.fxLayer = document.createElement("div");
+    this.fxLayer.className = "grid-fx";
+    this.inner.appendChild(this.fxLayer);
 
     this.buildDom();
     this.attachClicks();
@@ -184,7 +210,75 @@ export class GridBoard {
         // 空きマスはうすい灰色
         d.style.background = "var(--cell-empty)";
       }
+
+      // 盾の印（無傷・ひびで見た目を変える）
+      this.setShieldMark(key, d, shieldOf(state.cells[key]));
     }
+  }
+
+  // マスの盾の印を更新する。none なら消す。無傷と、ひび（弱く・ちらつく）で見た目を変える。
+  private setShieldMark(key: CellKey, cellEl: HTMLElement, shield: ShieldState): void {
+    if (shield === "none") {
+      this.shieldEls.get(key)?.remove();
+      this.shieldEls.delete(key);
+      cellEl.classList.remove("has-shield", "shield-cracked");
+      return;
+    }
+    let mark = this.shieldEls.get(key);
+    if (!mark) {
+      mark = document.createElement("span");
+      mark.className = "grid-shield";
+      mark.innerHTML = SHIELD_MARK_SVG;
+      cellEl.appendChild(mark);
+      this.shieldEls.set(key, mark);
+    }
+    mark.classList.toggle("cracked", shield === "cracked");
+    cellEl.classList.add("has-shield");
+    cellEl.classList.toggle("shield-cracked", shield === "cracked");
+  }
+
+  // マスの中心（盤面ローカル px）。盤面を回して描いていても、その向きに合った座標を返す。
+  private cellCenter(key: CellKey): Pt {
+    const layout = BOARD_LAYOUT[key];
+    const cp = this.cellPx;
+    const col = this.transposed ? layout.row : layout.col;
+    const row = this.transposed ? layout.col : layout.row;
+    return { x: col * cp + cp / 2, y: row * cp + cp / 2 };
+  }
+
+  private teamColorOf(id: string | null): string {
+    return this.teams.find((t) => t.id === id)?.color ?? "var(--text-sub)";
+  }
+
+  /**
+   * ミサイルの演出を再生する。自チームの基地から弓なりに飛び、狙ったマスに落ちる。
+   * outcome で着弾の見た目が変わる。reduced-motion なら何もせずすぐ解決する。
+   * 盤面の色や盾の印の更新は、呼び出し側（home）が再生後に update() で行う。
+   */
+  playMissile(targetKey: CellKey, attackerTeamId: string, targetTeamId: string | null, outcome: MissileOutcome): Promise<void> {
+    const baseKey = this.board.bases[attackerTeamId]?.[0];
+    const from = baseKey ? this.cellCenter(baseKey) : this.cellCenter(targetKey);
+    return playMissileFx({
+      layer: this.fxLayer,
+      from,
+      to: this.cellCenter(targetKey),
+      cell: this.cellPx,
+      outcome,
+      attackerColor: this.teamColorOf(attackerTeamId),
+      targetColor: this.teamColorOf(targetTeamId),
+      reduced: prefersReducedMotion(),
+    });
+  }
+
+  /** シールドを張る演出。六角格子の半透明ドームが立ち上がる。 */
+  playShield(targetKey: CellKey, teamId: string): Promise<void> {
+    return playShieldFx({
+      layer: this.fxLayer,
+      at: this.cellCenter(targetKey),
+      cell: this.cellPx,
+      color: this.teamColorOf(teamId),
+      reduced: prefersReducedMotion(),
+    });
   }
 
   // 選んでいるマスを強調する（null で解除）。

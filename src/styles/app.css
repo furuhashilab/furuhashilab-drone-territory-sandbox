@@ -380,12 +380,23 @@
 }
 
 /* ---- マスのシート ---- */
-.cell-sheet { max-height: 240px; }
-.cell-sheet-inner { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.cell-sheet { max-height: 70dvh; }
+.cell-sheet-inner { padding: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .cell-info { display: flex; flex-direction: column; gap: 4px; }
 .cell-room { font-size: var(--size-caption); color: var(--text-sub); }
 .cell-status { font-size: var(--size-body); font-weight: 600; }
 .cell-status.warn { color: var(--text-sub); }
+/* 今のチームのポイント（値段と見比べる用） */
+.cell-points { font-size: var(--size-caption); color: var(--text-sub); }
+.cell-points b { color: var(--text); }
+/* できること（取る・奪う・ミサイル・シールド）。縦に並べ、隣との間を空ける（iPhone の誤操作対策） */
+.cell-actions { display: flex; flex-direction: column; gap: 10px; }
+.cell-actions .btn-primary { gap: 10px; }
+.cell-shortfall { font-size: var(--size-caption); font-weight: 400; }
+/* ミサイル・シールドの確認 */
+.cell-confirm-msg { margin: 0; font-size: var(--size-body); font-weight: 600; }
+.cell-confirm-btns { display: flex; align-items: center; gap: 12px; }
+.cell-confirm-btns .cs-confirm-ok { flex: 1; }
 
 /* ---- メニュー（画面：#/menu） ---- */
 /* もとは下から出るシートだったが、ルーターの画面の1つにした。
@@ -510,6 +521,39 @@
   white-space: nowrap;
   text-align: center;
 }
+
+/* 演出（ミサイル・シールド）を重ねる層。マスの上に出すが、操作は通す。 */
+.grid-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 盾の印（常設）。基地の印と同じく var(--surface) を基調に、チーム色のマスの上で見えるようにする。 */
+.grid-shield {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 66%;
+  height: 66%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.35));
+}
+.grid-shield svg { width: 100%; height: 100%; display: block; }
+.grid-shield .s-hex { fill: var(--surface); fill-opacity: 0.26; stroke: var(--surface); stroke-width: 1.6; }
+.grid-shield .s-hex-in { fill: none; stroke: var(--surface); stroke-opacity: 0.6; stroke-width: 1; }
+.grid-shield .s-crack { display: none; }
+/* 無傷：表面を薄い光がゆっくり流れる（盤面が見にくくならない程度に控えめに）。 */
+.grid-shield:not(.cracked) { animation: shield-shimmer 2.8s ease-in-out infinite; }
+@keyframes shield-shimmer { 0%, 100% { opacity: 0.9; } 50% { opacity: 1; } }
+/* ひび：ひびの線を見せ、光を弱くして少しちらつかせる。 */
+.grid-shield.cracked { opacity: 0.62; animation: shield-flicker 2s steps(8) infinite; }
+.grid-shield.cracked .s-hex { fill-opacity: 0.14; }
+.grid-shield.cracked .s-crack { display: block; fill: none; stroke: var(--surface); stroke-width: 1.4; stroke-opacity: 0.95; }
+@keyframes shield-flicker { 0%, 100% { opacity: 0.62; } 38% { opacity: 0.45; } 41% { opacity: 0.72; } 72% { opacity: 0.5; } }
 
 /* ============================================================
    登録画面（register）

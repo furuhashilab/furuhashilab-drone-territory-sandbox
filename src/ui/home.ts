@@ -5,7 +5,7 @@
 // 戻すときは GridBoard を MaplibreBoard に差し替える（import と new の2か所）。
 import type { Store, Me, Member } from "../store/types";
 import type { Board } from "../boards/types";
-import type { GameState, Season, Team } from "../game/engine";
+import type { GameState, Season, Team, MissileOutcome } from "../game/engine";
 import type { Rules } from "../game/rules";
 import { replay } from "../game/engine";
 import { GridBoard } from "./grid-board";
@@ -29,6 +29,8 @@ export class HomeScreen {
   private cellSheetOpen = false;
   private unsubscribe: (() => void) | null = null;
   private isDemo: boolean;
+  // 演出の最中は盤面の再描画を止める（弾が飛ぶ前にマスの色が変わらないように）。
+  private animating = false;
 
   constructor(
     private store: Store,
@@ -51,6 +53,8 @@ export class HomeScreen {
     });
     this.cellSheet = new CellSheet(board, store, rules, teams, {
       onClaim: () => this.onClaimDone(),
+      onMissile: (key, outcome, targetTeamId) => void this.onMissile(key, outcome, targetTeamId),
+      onShield: (key) => void this.onShield(key),
       onClose: () => this.closeCellSheet(),
     });
 
@@ -60,8 +64,17 @@ export class HomeScreen {
 
     // E2E テスト用フック（DEV モード・LocalStore のみ。本番ビルドでは消える）
     if (this.isDemo && import.meta.env.DEV) {
-      (window as Window & { __testClickCell?: (key: string) => void }).__testClickCell =
-        (key) => this.onCellClick(key);
+      const w = window as Window & {
+        __testClickCell?: (key: string) => void;
+        __fxMissile?: (key: string, outcome?: MissileOutcome, targetTeamId?: string) => Promise<void>;
+        __fxShield?: (key: string) => Promise<void>;
+      };
+      w.__testClickCell = (key) => this.onCellClick(key);
+      // 演出だけを繰り返し見る用（盤面やポイントは変えない）。コンソールから呼べる。
+      // 例：await __fxMissile("5,11", "neutralized")／await __fxShield("5,1")
+      w.__fxMissile = (key, outcome = "neutralized", targetTeamId) =>
+        this.boardView.playMissile(key, this.me.team_id, targetTeamId ?? (this.me.team_id === "A" ? "B" : "A"), outcome);
+      w.__fxShield = (key) => this.boardView.playShield(key, this.me.team_id);
     }
   }
 
@@ -123,6 +136,8 @@ export class HomeScreen {
   }
 
   private async refresh(): Promise<void> {
+    // 演出の最中は更新しない（演出が終わったあとに home 側から呼び直す）。
+    if (this.animating) return;
     const me = await this.store.me();
     if (me) Object.assign(this.me, me);
 
@@ -205,6 +220,27 @@ export class HomeScreen {
   private onClaimDone(): void {
     this.closeCellSheet();
     this.refresh();
+  }
+
+  // ミサイル：保存 → 演出（弓なりに飛んで着弾）→ 盤面を更新、の順に行う。
+  // 演出中は refresh を止めているので、着弾の演出が終わってからマスの色・盾の印が変わる。
+  private async onMissile(key: string, outcome: MissileOutcome, targetTeamId: string): Promise<void> {
+    this.closeCellSheet();
+    this.animating = true;
+    await this.store.missile(key);
+    await this.boardView.playMissile(key, this.me.team_id, targetTeamId, outcome);
+    this.animating = false;
+    await this.refresh();
+  }
+
+  // シールド：保存 → ドームが立ち上がる演出 → 盤面を更新。
+  private async onShield(key: string): Promise<void> {
+    this.closeCellSheet();
+    this.animating = true;
+    await this.store.shield(key);
+    await this.boardView.playShield(key, this.me.team_id);
+    this.animating = false;
+    await this.refresh();
   }
 
   private setupSubscription(): void {
