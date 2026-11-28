@@ -189,6 +189,45 @@ test("マスのシート：取れるマスをタップ →「このマスを取�
   await ctx.close();
 });
 
+test("サンプルのボタンから登録できる", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    colorScheme: "light",
+    ...REDUCED_MOTION_CONTEXT,
+  });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await page.waitForSelector(".home-screen", { timeout: 10_000 });
+
+  // 登録シートを開く
+  await page.locator(".register-btn").click();
+  await page.waitForSelector(".register-sheet", { timeout: 5_000 });
+
+  // デモモードでは「サンプルのログで試す」ボタンが表示される
+  const sampleBtn = page.locator(".btn-sample");
+  await expect(sampleBtn).toBeVisible();
+
+  // サンプルボタンを押すと確認フェーズへ進む
+  await sampleBtn.click();
+  await page.waitForSelector(".confirm-body", { timeout: 10_000 });
+
+  // 飛行時間が 2:00（120 秒）と表示されていること
+  await expect(page.locator(".confirm-log-duration")).toHaveText("2:00");
+
+  // 登録する
+  const registerBtn = page.locator(".register-sheet .register-btn");
+  await expect(registerBtn).not.toBeDisabled();
+  await registerBtn.click();
+
+  // 完了フェーズ
+  await page.waitForSelector(".done-body", { timeout: 10_000 });
+  await expect(page.locator(".done-plus")).toBeVisible();
+
+  // ホームに戻る
+  await page.locator(".go-claim-btn").click();
+  await page.waitForSelector(".home-screen", { timeout: 5_000 });
+  await ctx.close();
+});
+
 test("取れるマスを選んだ状態のシート（ダークモード）", async ({ browser }) => {
   const ctx = await browser.newContext({
     colorScheme: "dark",

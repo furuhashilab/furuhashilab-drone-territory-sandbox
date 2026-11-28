@@ -211,6 +211,7 @@ export class HomeScreen {
       this.teams,
       this.state,
       this.me,
+      this.isDemo,
       {
         onComplete: (pts) => {
           this.closeSheet();

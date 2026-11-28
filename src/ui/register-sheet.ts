@@ -25,6 +25,7 @@ export class RegisterSheet {
     private teams: Team[],
     private state: GameState,
     private me: { id: string; team_id: string; role: string },
+    private isDemo: boolean,
     private callbacks: RegisterSheetCallbacks,
   ) {
     this.el = this.build();
@@ -64,8 +65,13 @@ export class RegisterSheet {
           <summary>▸ DJI のログはどこにある？</summary>
           <div class="dji-hint-body">
             <p>ブラウズ → この iPhone 内 → DJI Fly → FlightRecords</p>
+            <p>飛んでいない短い記録も残るので、ファイルの大きいものを選ぶ。</p>
           </div>
         </details>
+        ${isSecure && this.isDemo ? `
+        <div class="sample-log-row">
+          <button class="btn-sample">サンプルのログで試す</button>
+        </div>` : ""}
       </div>
     `;
     el.querySelector(".btn-close")!.addEventListener("click", () => this.callbacks.onClose());
@@ -76,7 +82,34 @@ export class RegisterSheet {
       input.addEventListener("change", () => {
         if (input.files?.length) this.handleFiles(Array.from(input.files));
       });
+      el.querySelector(".btn-sample")?.addEventListener("click", () => {
+        this.handleFiles([this.makeSampleFile()]);
+      });
     }
+  }
+
+  // 合成 GPX を File として返す。押すたびに開始時刻が変わるため sha256 も変わり、二重登録にならない
+  private makeSampleFile(): File {
+    const start = new Date();
+    // synthetic_normal.gpx と同じ構造：13 点、10 秒間隔（120 秒 = 2 分）
+    const trkpts = Array.from({ length: 13 }, (_, i) => {
+      const t = new Date(start.getTime() + i * 10_000).toISOString();
+      const lat = (35.0 + i * 0.0001).toFixed(7);
+      const lon = (135.0 + i * 0.0001).toFixed(7);
+      const ele = (100.0 + i * 2.5).toFixed(1);
+      return `      <trkpt lat="${lat}" lon="${lon}"><ele>${ele}</ele><time>${t}</time></trkpt>`;
+    }).join("\n");
+    const gpx = [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<!-- 合成データ（実際の飛行ログではありません）。デモ用のサンプルです。 -->`,
+      `<gpx version="1.1" creator="furuhashilab-drone-territory-sandbox (synthetic)"`,
+      `     xmlns="http://www.topografix.com/GPX/1/1">`,
+      `  <trk><name>sample</name><trkseg>`,
+      trkpts,
+      `  </trkseg></trk>`,
+      `</gpx>`,
+    ].join("\n");
+    return new File([gpx], `sample_${start.getTime()}.gpx`, { type: "application/gpx+xml" });
   }
 
   private async handleFiles(files: File[]): Promise<void> {
