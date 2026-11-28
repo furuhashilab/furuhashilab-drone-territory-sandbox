@@ -13,6 +13,7 @@ import * as team from "./screens/team";
 import * as name from "./screens/name";
 import * as home from "./screens/home";
 import * as register from "./screens/register";
+import * as menu from "./screens/menu";
 import * as statsMe from "./screens/stats-me";
 import * as statsTeam from "./screens/stats-team";
 import * as statsHistory from "./screens/stats-history";
@@ -20,8 +21,9 @@ import * as statsHistory from "./screens/stats-history";
 export type { ScreenId } from "./router-core";
 
 // 画面に渡す道具。画面はこれを使って別の画面へ移る。
+// query は "#/name?edit" のようにモードを添える用途（省略時はハッシュに付けない）。
 export type RouterContext = {
-  navigate(id: ScreenId): void;
+  navigate(id: ScreenId, query?: string): void;
   back(): void;
 };
 
@@ -37,6 +39,7 @@ const SCREENS: Record<ScreenId, ScreenModule> = {
   name,
   home,
   register,
+  menu,
   "stats-me": statsMe,
   "stats-team": statsTeam,
   "stats-history": statsHistory,
@@ -47,9 +50,9 @@ export function startRouter(root: HTMLElement): void {
   let current: ScreenModule | null = null;
 
   const ctx: RouterContext = {
-    navigate(id: ScreenId) {
+    navigate(id: ScreenId, query?: string) {
       // ハッシュを書き換えると hashchange が発火し、履歴にも積まれる（戻るで戻れる）
-      location.hash = `#/${id}`;
+      location.hash = query ? `#/${id}?${query}` : `#/${id}`;
     },
     back() {
       history.back();

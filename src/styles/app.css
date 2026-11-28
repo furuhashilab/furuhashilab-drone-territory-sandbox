@@ -387,8 +387,18 @@
 .cell-status { font-size: var(--size-body); font-weight: 600; }
 .cell-status.warn { color: var(--text-sub); }
 
-/* ---- メニューシート ---- */
-.menu-sheet { max-height: 85dvh; }
+/* ---- メニュー（画面：#/menu） ---- */
+/* もとは下から出るシートだったが、ルーターの画面の1つにした。
+   画面いっぱいに出し、ヘッダー＋スクロールする本文という作りは旧シートに合わせる。 */
+.menu-screen {
+  position: fixed;
+  inset: 0;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 .menu-body { display: flex; flex-direction: column; gap: 0; }
 .menu-section { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .menu-section:last-child { border-bottom: none; }
