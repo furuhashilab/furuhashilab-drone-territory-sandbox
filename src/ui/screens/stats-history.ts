@@ -90,10 +90,12 @@ function whatText(h: PointHistoryEntry): string {
   switch (h.reason) {
     case "log":
       return `${h.minutes ?? 0}分 飛行`;
-    case "claim":
-      return h.stolen
+    case "claim": {
+      const base = h.stolen
         ? `Team ${h.victimTeam} のマスを奪った`
         : `${where} のマスを取った`;
+      return h.demo ? `${base}（デモ用）` : base;
+    }
     case "room_bonus":
       return `${h.roomLabel ?? "部屋"} ボーナス`;
     case "base":

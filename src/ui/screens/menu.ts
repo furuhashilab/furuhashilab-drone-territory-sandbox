@@ -27,12 +27,16 @@ export async function mount(parent: HTMLElement, ctx: RouterContext): Promise<vo
   root.className = "menu-screen";
   root.dataset.screen = "menu";
 
-  // デモ用の「名前を変える・最初からにする」。
+  // デモ用の「名前を変える・相手チームの動きを入れる・最初からにする」。
   // チームは変えられないので、名前の変更だけを置く（name 画面を変更用に開く）。
+  const demoAdded = store.hasDemoOpponent();
   const demoSection = `
       <div class="menu-section">
         <div class="menu-section-title">この端末のデモ</div>
         <button class="btn-text menu-item name-edit-btn">名前を変える</button>
+        <button class="btn-text menu-item demo-opponent-btn"${demoAdded ? ' disabled style="opacity:.5"' : ""}>
+          ${demoAdded ? "相手チームの動き：追加済み" : "デモ用：相手チームの動きを入れる"}
+        </button>
         <div class="reset-area">
           <button class="btn-text reset-btn" style="color:var(--text-sub)">この端末のデモを最初からにする</button>
           <div class="reset-confirm" hidden>
@@ -94,6 +98,12 @@ export async function mount(parent: HTMLElement, ctx: RouterContext): Promise<vo
 
   // 名前を変える：name 画面を変更用（?edit）で開く。チームは変えられない。
   root.querySelector(".name-edit-btn")?.addEventListener("click", () => ctx.navigate("name", "edit"));
+
+  // デモ用：相手チームの動きを入れる。入れたら home に戻って盤面を見せる。
+  // すでに入っていれば何もしない（ボタンは disabled）。
+  root.querySelector(".demo-opponent-btn")?.addEventListener("click", () => {
+    if (store.seedDemoOpponent()) ctx.navigate("home");
+  });
 
   // 画面内の確認（window.confirm は使わない）。
   const resetBtn = root.querySelector(".reset-btn") as HTMLButtonElement | null;

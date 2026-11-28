@@ -231,6 +231,17 @@ describe("replay を通した一連の流れ", () => {
     expect(second.history).toEqual(first.history);
   });
 
+  it("デモ用の claim は履歴に demo フラグと「（デモ用）」が残る", () => {
+    const m = move({ user_id: "demo-B", team_id: "B", cell: "5,20", created: "2026-01-05T00:00:00Z" });
+    m.demo = true;
+    const state = replay(b9f, SEASON, TEAMS, [], [m]);
+    // B は開始ポイント（25）で基地のとなり 5,20 を取れる。
+    expect(state.cells["5,20"].owner).toBe("B");
+    const h = state.history.find((e) => e.reason === "claim" && e.team_id === "B");
+    expect(h?.demo).toBe(true);
+    expect(h?.note).toContain("デモ用");
+  });
+
   it("履歴の増減の合計 = 残高（ミサイル・シールドを含めても）", () => {
     const { logs, moves } = hallSetup();
     moves.push(move({ user_id: "a1", team_id: "A", cell: "5,10", action: "shield", created: "2026-06-10T01:00:00Z" }));

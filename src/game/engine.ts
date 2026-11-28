@@ -33,6 +33,8 @@ export type MoveEvent = {
   cell_key: CellKey;
   // 省略時は "claim"（従来のマス取得）。古い保存データとの互換のため任意にしてある。
   action?: MoveAction;
+  // デモ用に自動で置いた操作（相手チームの動きの再現）。履歴にその旨を残す。
+  demo?: boolean;
   created_at: string;  // サーバーの時刻（順序の基準）
 };
 
@@ -103,6 +105,7 @@ export type PointHistoryEntry = {
   byTeam?: string;     // missile_hit：撃ってきた相手チームの ID
   missileResult?: MissileOutcome; // missile / missile_hit：当たった結果
   minutes?: number;    // log：ポイントに数えた分数
+  demo?: boolean;      // claim：デモ用に自動で置いた操作（履歴で「デモ用」と分かるように）
 };
 
 // 無効になった操作の記録
@@ -668,7 +671,8 @@ export function replay(
         roomLabel: room?.label,
         stolen,
         victimTeam: stolen ? prevOwner : undefined,
-        note: `${key} を取得（${cost}pt）`,
+        demo: move.demo || undefined,
+        note: `${key} を取得（${cost}pt）${move.demo ? "（デモ用）" : ""}`,
       });
       if (room) {
         const wasCapturing = checkRoomCapture(board, rules, cells, room.id, move.team_id);

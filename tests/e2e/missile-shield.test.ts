@@ -111,3 +111,44 @@ test("ミサイル：相手のマスを撃つと中立に戻り、ポイント�
 
   await ctx.close();
 });
+
+test("デモ用：相手チームの動きを入れてから、ミサイルで中立に戻せる", async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: "light", reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await seed(page, false); // 相手は仕込まない。メニューのボタンで入れる。
+  await page.goto("/");
+  await page.waitForSelector(".home-screen", { timeout: 10_000 });
+
+  // メニュー → 「デモ用：相手チームの動きを入れる」。
+  await page.locator(".menu-btn").click();
+  await page.waitForSelector(".menu-screen", { timeout: 5_000 });
+  const demoBtn = page.locator(".demo-opponent-btn:not([disabled])");
+  await expect(demoBtn).toBeVisible({ timeout: 3_000 });
+  await demoBtn.click();
+  await page.waitForSelector(".home-screen", { timeout: 5_000 });
+
+  // 相手（B）のマスが増えている（0 → 5）。
+  await expect(page.locator(".score-b .score-cells")).toHaveText("5", { timeout: 3_000 });
+
+  // 2回目は「追加済み」で押せない（増えすぎない）。
+  await page.locator(".menu-btn").click();
+  await page.waitForSelector(".menu-screen", { timeout: 5_000 });
+  await expect(page.locator(".demo-opponent-btn")).toBeDisabled();
+  await page.goBack();
+  await page.waitForSelector(".home-screen", { timeout: 5_000 });
+
+  // 相手のマス 5,20 にミサイル → 中立に戻る。
+  await clickCell(page, "5,20");
+  const missileBtn = page.locator(".missile-btn:not([disabled])");
+  await expect(missileBtn).toBeVisible({ timeout: 3_000 });
+  await missileBtn.click();
+  await page.locator(".cs-confirm-ok").click();
+  await page.waitForTimeout(700);
+
+  // 相手のマスが 1 つ減って、5,20 は空きマスになる。
+  await expect(page.locator(".score-b .score-cells")).toHaveText("4", { timeout: 3_000 });
+  await clickCell(page, "5,20");
+  await expect(page.locator(".cell-status")).toContainText("空きマス", { timeout: 3_000 });
+
+  await ctx.close();
+});
