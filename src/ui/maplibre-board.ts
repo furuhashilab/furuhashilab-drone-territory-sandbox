@@ -12,6 +12,7 @@ import type { Feature, Polygon } from "geojson";
 import type { Board, CellKey } from "../boards/types";
 import { roomCells } from "../boards/types";
 import type { GameState, Team } from "../game/engine";
+import { neighbors, calcCellCost } from "../game/engine";
 import type { Rules } from "../game/rules";
 
 // タイルスタイル（OpenFreeMap Positron – APIキー不要）
@@ -225,17 +226,15 @@ export class MaplibreBoard {
         const owner = cell?.owner ?? null;
         const isBase = bases.includes(key);
 
-        // 自チームの陣地に隣接しているか（adjacency=4）
-        const [r, c] = key.split(",").map(Number);
-        const adj = ([[-1,0],[1,0],[0,-1],[0,1]] as [number,number][])
-          .map(([dr, dc]) => `${r+dr},${c+dc}`)
+        // 自チームの陣地に隣接しているか（rules.adjacency で 4 or 8 方向）
+        const hasAdj = neighbors(board, key, rules.adjacency)
           .some((k) => state.cells[k]?.owner === myTeamId);
 
         const claimable =
           !isBase &&
           owner !== myTeamId &&
-          adj &&
-          (state.points[myTeamId] ?? 0) >= (owner === null ? rules.costNeutral : rules.costSteal);
+          hasAdj &&
+          (state.points[myTeamId] ?? 0) >= calcCellCost(owner, rules);
 
         this.map.setFeatureState(
           { source: "cells", id: key },

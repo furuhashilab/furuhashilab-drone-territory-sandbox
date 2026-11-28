@@ -55,6 +55,12 @@ export class HomeScreen {
     this.buildLayout();
     this.setupSubscription();
     this.refresh();
+
+    // E2E テスト用フック（DEV モード・LocalStore のみ。本番ビルドでは消える）
+    if (this.isDemo && import.meta.env.DEV) {
+      (window as Window & { __testClickCell?: (key: string) => void }).__testClickCell =
+        (key) => this.onCellClick(key);
+    }
   }
 
   get element(): HTMLElement {

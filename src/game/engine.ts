@@ -122,6 +122,31 @@ function checkRoomCapture(
   return checkKeys.length > 0 && checkKeys.every((k) => cells[k]?.owner === teamId);
 }
 
+/** 1件のログが稼ぐポイントを計算する。ログ1件ごとに切り捨て（architecture.md 8.2 ③） */
+export function calcEarnedPoints(countedMinutes: number, rules: Rules, num: number, den: number): number {
+  return Math.floor(countedMinutes * rules.pointsPerMinute * num / den);
+}
+
+/** マスを取るコストを返す（空きマスは costNeutral、相手マスは costSteal） */
+export function calcCellCost(owner: string | null, rules: Rules): number {
+  return owner === null ? rules.costNeutral : rules.costSteal;
+}
+
+/**
+ * 今日の残り枠（分）を計算する。
+ * logsToday: 同じユーザー・同じ日（JST）・無効でないログを created_at 順に並べたもの。
+ * engine.ts の replay と同じ累積方式で計算する。
+ */
+export function calcRemainingCapMinutes(logsToday: LogEvent[], rules: Rules): number {
+  let used = 0;
+  for (const l of logsToday) {
+    const rawSec = Number.isFinite(l.duration_sec) && l.duration_sec > 0 ? l.duration_sec : 0;
+    const mins = Math.floor(rawSec / 60);
+    used += Math.min(mins, Math.max(0, rules.dailyCapMinutes - used));
+  }
+  return Math.max(0, rules.dailyCapMinutes - used);
+}
+
 /**
  * 全イベントを時刻順に再生して盤面・ポイント・履歴を計算する。
  * architecture.md 8.2 の手順どおり。
@@ -226,8 +251,7 @@ export function replay(
       }
 
       const [num, den] = teamMultiplier(log.team_id);
-      // ログ1件ごとに切り捨て。整数で計算（architecture.md 8.2 ③）
-      const earned = Math.floor(countedMinutes * rules.pointsPerMinute * num / den);
+      const earned = calcEarnedPoints(countedMinutes, rules, num, den);
       points[log.team_id] = (points[log.team_id] ?? 0) + earned;
 
       if (!memberStats[log.user_id]) {
@@ -288,7 +312,7 @@ export function replay(
       }
 
       // コスト
-      const cost = cell.owner === null ? rules.costNeutral : rules.costSteal;
+      const cost = calcCellCost(cell.owner, rules);
       const teamPoints = points[move.team_id] ?? 0;
       if (teamPoints < cost) {
         invalidMoves.push({ move_id: move.id, reason: `ポイント不足（必要 ${cost}pt、残り ${teamPoints}pt）` });
