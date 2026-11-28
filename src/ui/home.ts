@@ -31,12 +31,12 @@ export class HomeScreen {
     private board: Board,
     private season: Season,
     private teams: Team[],
-    members: Member[],
+    private members: Member[],
     private me: Me,
     private rules: Rules,
   ) {
     this.isDemo = store instanceof LocalStore;
-    this.state = replay(board, season, teams, [], []);
+    this.state = replay(board, season, teams, [], [], members);
     this.el = document.createElement("div");
     this.el.className = "home-screen";
     this.overlay = this.buildOverlay();
@@ -144,8 +144,12 @@ export class HomeScreen {
     const me = await this.store.me();
     if (me) Object.assign(this.me, me);
 
+    // メンバーの増減を人数補正に反映するため、最新のメンバー一覧を読み直す
+    const { members } = await this.store.loadSeason();
+    this.members = members;
+
     const { logs, moves } = await this.store.loadEvents(this.season.id);
-    this.state = replay(this.board, this.season, this.teams, logs, moves);
+    this.state = replay(this.board, this.season, this.teams, logs, moves, this.members);
     this.updateUI();
   }
 

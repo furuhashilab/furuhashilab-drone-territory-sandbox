@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>戦績：自分</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=Outfit:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F6FBF}a:hover{color:#175A9C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F4F0; color: #2C2C2A; font-family: 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Sans', sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(20, 24, 30, 0.32)"></div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; top: 56px; background: #FFFFFF; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(0,0,0,0.14); box-sizing: border-box; display: flex; flex-direction: column">
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid #ECEAE4">
+      <a href="Stats.dc.html" aria-current="page" style="height: 52px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-bottom: 3px solid #2C2C2A; font-size: 15px; font-weight: 700; color: #2C2C2A; text-decoration: none">自分</a>
+      <a href="StatsTeam.dc.html" style="height: 52px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-bottom: 3px solid transparent; font-size: 15px; color: #5F5E5A; text-decoration: none">チーム</a>
+      <a href="StatsHistory.dc.html" style="height: 52px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-bottom: 3px solid transparent; font-size: 15px; color: #5F5E5A; text-decoration: none">ポイント履歴</a>
+    </div>
+
+    <div style="padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 14px; color: #5F5E5A">通算飛行時間</span>
+        <span style="font-weight: 700"><span style="font-family: Outfit, sans-serif; font-size: 48px; line-height: 1.1">4</span><span style="font-size: 18px"> 時間 </span><span style="font-family: Outfit, sans-serif; font-size: 48px; line-height: 1.1">12</span><span style="font-size: 18px"> 分</span></span>
+        <span style="font-size: 13px; color: #5F5E5A">次の節目「5時間」まで あと48分</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+        <div style="padding: 12px; border-radius: 14px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; color: #5F5E5A">今週</span>
+          <span style="font-weight: 700"><span style="font-family: Outfit, sans-serif; font-size: 22px">1</span><span style="font-size: 13px">時間</span><span style="font-family: Outfit, sans-serif; font-size: 22px">03</span><span style="font-size: 13px">分</span></span>
+        </div>
+        <div style="padding: 12px; border-radius: 14px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; color: #5F5E5A">連続</span>
+          <span style="font-weight: 700"><span style="font-family: Outfit, sans-serif; font-size: 22px">3</span><span style="font-size: 13px">日</span></span>
+        </div>
+        <div style="padding: 12px; border-radius: 14px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; color: #5F5E5A">最長フライト</span>
+          <span style="font-family: Outfit, sans-serif; font-size: 22px; font-weight: 700">18:42</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 700">最近4週間</h2>
+          <div style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #5F5E5A">
+            <span>少</span>
+            <span style="width: 12px; height: 12px; border-radius: 3px; background: #ECEAE4"></span>
+            <span style="width: 12px; height: 12px; border-radius: 3px; background: #C6DCF4"></span>
+            <span style="width: 12px; height: 12px; border-radius: 3px; background: #7FB2E8"></span>
+            <span style="width: 12px; height: 12px; border-radius: 3px; background: #378ADD"></span>
+            <span>多</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 18px; align-items: flex-end">
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="display: grid; grid-template-columns: repeat(7, 24px); gap: 5px; font-size: 11px; color: #5F5E5A; text-align: center">
+              <span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(7, 24px); gap: 5px">
+              <sc-for list="{{days}}" as="d" hint-placeholder-count="28">
+                <div style="{{d.style}}"></div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #5F5E5A; padding-bottom: 2px">
+            <span>飛んだ日 <span style="font-family: Outfit, sans-serif; font-weight: 600; color: #2C2C2A">17</span>日</span>
+            <span>11/3 〜 11/28</span>
+            <span>枠は今日</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column">
+        <h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 700">最近のフライト</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #ECEAE4; font-size: 14px">
+          <span>11/28（土）12:10</span><span style="font-family: Outfit, sans-serif; font-weight: 600">15:06</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #ECEAE4; font-size: 14px">
+          <span>11/28（土）09:42</span><span style="font-family: Outfit, sans-serif; font-weight: 600">08:20</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-size: 14px; gap: 12px">
+          <span>11/26（水）17:05</span>
+          <span style="text-align: right"><span style="font-family: Outfit, sans-serif; font-weight: 600">45:10</span><br><span style="font-size: 12px; color: #5F5E5A">ポイントは30分まで</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var levels = [0,1,0,2,0,0,1, 2,0,1,3,1,0,0, 1,2,0,2,3,0,1, 0,3,2,1,2,3,-1];
+    var shade = ['#ECEAE4', '#C6DCF4', '#7FB2E8', '#378ADD'];
+    var days = levels.map(function (lv, i) {
+      var base = 'width: 24px; height: 24px; border-radius: 5px; box-sizing: border-box; ';
+      if (lv < 0) return { style: base + 'border: 1px dashed #D8D5CC; background: transparent' };
+      var ring = i === 26 ? 'outline: 2px solid #2C2C2A; outline-offset: 2px; ' : '';
+      return { style: base + ring + 'background: ' + shade[lv] };
+    });
+    return { days: days };
+  }
+}
+</script>
+</body>
+</html>

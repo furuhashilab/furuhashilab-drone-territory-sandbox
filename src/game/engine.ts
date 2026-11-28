@@ -39,12 +39,19 @@ export type Season = {
 };
 
 // チーム（teams テーブルの1行）
+// 人数補正は固定値ではなく、ログ時点の人数から毎回計算する（calcTeamMultiplier）。
+// そのため multiplier の固定値は持たない。
 export type Team = {
   id: string;
   name: string;
   color: string;
-  multiplier_num: number;
-  multiplier_den: number;
+};
+
+// 人数補正の計算に使う最小限のメンバー情報（team_id と参加時刻だけ）。
+// 参加時刻は「そのログを登録した時点で何人いたか」を数えるのに使う。
+export type MemberJoin = {
+  team_id: string;
+  joined_at: string; // ISO 8601
 };
 
 // マスの状態
@@ -127,6 +134,23 @@ export function calcEarnedPoints(countedMinutes: number, rules: Rules, num: numb
   return Math.floor(countedMinutes * rules.pointsPerMinute * num / den);
 }
 
+/**
+ * 人数差を埋める倍率を分数 [分子, 分母] で返す。engine 内の唯一の倍率源。
+ * 倍率 = 多い方のチームの人数 / 自分のチームの人数。
+ * - 同数なら 1（max === own）。
+ * - 自分のチームが 0 人なら 1（ゼロ除算回避）。相手が 0 人でも、自分が多い側になるので 1。
+ * 少ない人数のチームほど 1 件あたりのポイントが増え、人数差を埋める。
+ * 端数の扱いは calcEarnedPoints 側（ログ1件ごとに切り捨て）に任せるため、
+ * ここでは約分せずに分数のまま返す。
+ */
+export function calcTeamMultiplier(headcounts: Record<string, number>, teamId: string): [number, number] {
+  const own = headcounts[teamId] ?? 0;
+  if (own === 0) return [1, 1];
+  const counts = Object.values(headcounts);
+  const max = counts.length > 0 ? Math.max(...counts) : own;
+  return [max, own];
+}
+
 /** マスを取るコストを返す（空きマスは costNeutral、相手マスは costSteal） */
 export function calcCellCost(owner: string | null, rules: Rules): number {
   return owner === null ? rules.costNeutral : rules.costSteal;
@@ -157,6 +181,7 @@ export function replay(
   teams: Team[],
   logs: LogEvent[],
   moves: MoveEvent[],
+  members: MemberJoin[] = [],
 ): GameState {
   const rules = season.rules;
 
@@ -218,10 +243,17 @@ export function replay(
     return a.event.id < b.event.id ? -1 : 1;
   });
 
-  // チームの人数補正を取得
-  const teamMultiplier = (teamId: string): [number, number] => {
-    const t = teams.find((t) => t.id === teamId);
-    return t ? [t.multiplier_num, t.multiplier_den] : [1, 1];
+  // そのログを登録した時点（created_at）の各チームの人数を数える。
+  // joined_at がその時刻以前のメンバーだけを数えるので、あとで人が増えても
+  // 過去のログの人数（＝倍率）は変わらない。
+  const headcountsAt = (isoTime: string): Record<string, number> => {
+    const t = Date.parse(isoTime);
+    const hc: Record<string, number> = {};
+    for (const team of teams) hc[team.id] = 0;
+    for (const m of members) {
+      if (Date.parse(m.joined_at) <= t) hc[m.team_id] = (hc[m.team_id] ?? 0) + 1;
+    }
+    return hc;
   };
 
   for (const item of tagged) {
@@ -250,7 +282,7 @@ export function replay(
         dailyMinutes[dayKey] = usedToday + countedMinutes;
       }
 
-      const [num, den] = teamMultiplier(log.team_id);
+      const [num, den] = calcTeamMultiplier(headcountsAt(log.created_at), log.team_id);
       const earned = calcEarnedPoints(countedMinutes, rules, num, den);
       points[log.team_id] = (points[log.team_id] ?? 0) + earned;
 

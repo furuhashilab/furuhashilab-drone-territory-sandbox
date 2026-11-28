@@ -15,8 +15,8 @@ const BASE_SEASON: Season = {
 };
 
 const TEAMS: Team[] = [
-  { id: "A", name: "Team A", color: "#378ADD", multiplier_num: 1, multiplier_den: 1 },
-  { id: "B", name: "Team B", color: "#D85A30", multiplier_num: 1, multiplier_den: 1 },
+  { id: "A", name: "Team A", color: "#378ADD" },
+  { id: "B", name: "Team B", color: "#D85A30" },
 ];
 
 let seq = 0;

@@ -17,6 +17,7 @@ export type Member = {
   team_id: string;
   role: "member" | "admin";
   github_login: string;
+  joined_at: string; // ISO 8601。人数補正（calcTeamMultiplier）の計算に使う
 };
 
 export type ResultOk = { ok: true };
