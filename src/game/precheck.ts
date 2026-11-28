@@ -4,7 +4,7 @@ import type { Board, CellKey } from "../boards/types";
 import { cellExists } from "../boards/types";
 import type { Rules } from "./rules";
 import type { LogEvent, MoveEvent, Season, Team, GameState } from "./engine";
-import { replay, neighbors, jstDate } from "./engine";
+import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes } from "./engine";
 import type { FlightRecord } from "../flightlog/types";
 
 // ログ登録の事前チェック結果
@@ -100,12 +100,17 @@ export function precheckLog(
     };
   }
 
-  // 今日の残り枠を計算
+  // 今日の残り枠を計算（engine.ts と同じ累積方式で計算するため calcRemainingCapMinutes を使う）
   const today = jstDate(started_at);
-  const usedToday = myLogs
+  const myLogsToday = myLogs
     .filter((l) => jstDate(l.started_at) === today)
-    .reduce((acc, l) => acc + Math.min(Math.floor(l.duration_sec / 60), rules.dailyCapMinutes), 0);
-  const remainingCapMinutes = Math.max(0, rules.dailyCapMinutes - usedToday);
+    .sort((a, b) => {
+      // created_at 順にソートして engine と同じ順序で処理する
+      const ta = Date.parse(a.created_at), tb = Date.parse(b.created_at);
+      if (ta !== tb) return ta - tb;
+      return a.id < b.id ? -1 : 1;
+    });
+  const remainingCapMinutes = calcRemainingCapMinutes(myLogsToday, rules);
 
   const flightMinutes = Math.floor(duration_sec / 60);
   const countedMinutes = outsideSeason ? 0 : Math.min(flightMinutes, remainingCapMinutes);
@@ -113,7 +118,7 @@ export function precheckLog(
 
   const team = teams.find((t) => t.id === teamId);
   const [num, den] = team ? [team.multiplier_num, team.multiplier_den] : [1, 1];
-  const earnedPoints = Math.floor(countedMinutes * rules.pointsPerMinute * num / den);
+  const earnedPoints = calcEarnedPoints(countedMinutes, rules, num, den);
 
   void currentState; // 将来のチェックに使う
 
@@ -194,7 +199,7 @@ export function precheckCell(
     };
   }
 
-  const cost = owner === null ? rules.costNeutral : rules.costSteal;
+  const cost = calcCellCost(owner, rules);
   const teamPoints = state.points[teamId] ?? 0;
   const shortfall = Math.max(0, cost - teamPoints);
 
