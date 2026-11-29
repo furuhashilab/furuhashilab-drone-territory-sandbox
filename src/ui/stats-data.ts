@@ -30,15 +30,28 @@ export async function loadGame(): Promise<GameContext> {
   return { store, me, season, teams, members, logs: activeLogs, moves, state };
 }
 
+// 「飛んだ時間」を数えるのに必要な最小限の形。
+// 登録済みのログ（LogEvent）も、これから登録する記録（FlightRecord）も、
+// 同じ「今週」判定・合計に渡せるようにするための共通の型。
+export type TimedFlight = { started_at: string; duration_sec: number };
+
 /** 秒の合計。 */
-export function sumSec(logs: LogEvent[]): number {
-  return logs.reduce((s, l) => s + Math.max(0, l.duration_sec), 0);
+export function sumSec(flights: TimedFlight[]): number {
+  return flights.reduce((s, f) => s + Math.max(0, f.duration_sec), 0);
 }
 
-/** 今週（月曜 0:00 JST 以降）のログだけ。 */
-export function thisWeek(logs: LogEvent[], now = new Date()): LogEvent[] {
+/**
+ * 今週（月曜 0:00 JST 以降）に始まったものだけを返す。「今週」の唯一の決め方。
+ * 戦績（stats-me / stats-team）も登録画面も、必ずこの関数を通す（判定を二重に書かない）。
+ */
+export function thisWeek<T extends TimedFlight>(flights: T[], now = new Date()): T[] {
   const start = jstWeekStart(now).getTime();
-  return logs.filter((l) => Date.parse(l.started_at) >= start);
+  return flights.filter((f) => Date.parse(f.started_at) >= start);
+}
+
+/** 今週に飛んだ秒数の合計（thisWeek + sumSec）。 */
+export function thisWeekSec(flights: TimedFlight[], now = new Date()): number {
+  return sumSec(thisWeek(flights, now));
 }
 
 /** 飛んだ日（JST）の集合。 */

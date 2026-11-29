@@ -85,6 +85,47 @@ test("登録：ファイル選択 → 確認 → 完了（数字が engine と�
   await ctx.close();
 });
 
+test("先週以前のログは登録画面の「今週」を増やさない（通算は増える）", async ({ browser }) => {
+  // synthetic_normal.gpx は 2026-06-20（＝今週ではない過去）。120秒＝2分。
+  // reg-progress は上から [今週, 通算]。<b class="num"> が「登録後」の値。
+  const ctx = await browser.newContext({ colorScheme: "light", ...REDUCED_MOTION_CONTEXT });
+  const page = await ctx.newPage();
+  await seedMember(page);
+  await page.goto("/");
+  await page.waitForSelector(".home-screen", { timeout: 10_000 });
+
+  await page.locator(".register-btn").click();
+  await page.waitForSelector(".register-screen", { timeout: 5_000 });
+  await page.locator("input.file-input").setInputFiles(FIXTURE);
+  await page.waitForSelector(".reg-rich-body", { timeout: 10_000 });
+
+  // 今週は 0分 のまま、通算は 2分 に増える
+  await expect(page.locator(".reg-progress").nth(0).locator("b.num")).toHaveText("0分");
+  await expect(page.locator(".reg-progress").nth(1).locator("b.num")).toHaveText("2分");
+
+  await ctx.close();
+});
+
+test("今週のログは登録画面の「今週」を増やす", async ({ browser }) => {
+  // 「サンプルのログで試す」は今の時刻で作る＝今週。120秒＝2分。
+  const ctx = await browser.newContext({ colorScheme: "light", ...REDUCED_MOTION_CONTEXT });
+  const page = await ctx.newPage();
+  await seedMember(page);
+  await page.goto("/");
+  await page.waitForSelector(".home-screen", { timeout: 10_000 });
+
+  await page.locator(".register-btn").click();
+  await page.waitForSelector(".register-screen", { timeout: 5_000 });
+  await page.locator(".btn-sample").click();
+  await page.waitForSelector(".reg-rich-body", { timeout: 10_000 });
+
+  // 今週・通算ともに 2分 に増える
+  await expect(page.locator(".reg-progress").nth(0).locator("b.num")).toHaveText("2分");
+  await expect(page.locator(".reg-progress").nth(1).locator("b.num")).toHaveText("2分");
+
+  await ctx.close();
+});
+
 test("マス取得：取れるマスをタップ → 取る → ポイントが減る", async ({ browser }) => {
   const ctx = await browser.newContext({ colorScheme: "light", ...REDUCED_MOTION_CONTEXT });
   const page = await ctx.newPage();

@@ -18,7 +18,9 @@ import { precheckLog } from "../../game/precheck";
 import type { LogPrecheck } from "../../game/precheck";
 import { b9f } from "../../boards/b9f";
 import { FLIGHT_MILESTONE_HOURS } from "../../config/settings";
-import { fmtClock, fmtHM, fmtDateJa, fmtTimeJa, jstWeekStart } from "../format";
+import { fmtClock, fmtHM, fmtDateJa, fmtTimeJa } from "../format";
+import { sumSec, thisWeek, thisWeekSec } from "../stats-data";
+import type { TimedFlight } from "../stats-data";
 
 // 確認・完了で共通して使う計算済みの値（登録の前後で数字が動かないよう一度だけ作る）。
 type RichView = {
@@ -44,6 +46,48 @@ type RichView = {
   invalids: { text: string }[];
   registerable: FlightRecord[];
 };
+
+// 「あなたの記録」の進み具合（今週・通算・ひとこと）を計算する純粋関数。
+// 画面から切り出してテストしやすくしてある。
+export type FlightProgress = {
+  weekBeforeSec: number;  // 登録前の今週の飛行秒数
+  weekAfterSec: number;   // 登録後の今週の飛行秒数
+  totalBeforeSec: number; // 登録前の通算の飛行秒数
+  totalAfterSec: number;  // 登録後の通算の飛行秒数
+  badge: string | null;   // ひとこと（「自己ベスト」「今週いちばん長いフライト」or なし）
+};
+
+/**
+ * 今週・通算の飛行時間と「ひとこと」を計算する。
+ * 「今週」の決め方は stats-data の thisWeek と同じ（日本時間・started_at >= 週の始まり）。
+ * ここが修正の肝：今週でない日付のログは「今週」を増やさない（通算だけ増える）。
+ * - 自己ベスト ＝ 全期間でいちばん長い（日付は問わない）
+ * - 今週いちばん ＝ 今週のログの中でいちばん長い（今週でない新ログは対象外）
+ * now はテストのために差し込めるようにしてある（既定は現在時刻）。
+ */
+export function computeFlightProgress(
+  myLogs: TimedFlight[],      // すでに登録済みの自分のログ（無効を除く）
+  newFlights: TimedFlight[],  // これから登録する記録
+  now: Date = new Date(),
+): FlightProgress {
+  const totalBeforeSec = sumSec(myLogs);
+  const weekBeforeSec = thisWeekSec(myLogs, now);
+  const totalAfterSec = totalBeforeSec + sumSec(newFlights);
+  const weekAfterSec = weekBeforeSec + thisWeekSec(newFlights, now);
+
+  const longest = (flights: TimedFlight[]) =>
+    flights.reduce((m, f) => Math.max(m, Math.max(0, f.duration_sec)), 0);
+  const longestNewSec = longest(newFlights);
+  const longestNewThisWeekSec = longest(thisWeek(newFlights, now));
+  const maxAllSec = longest(myLogs);
+  const maxWeekSec = longest(thisWeek(myLogs, now));
+
+  let badge: string | null = null;
+  if (longestNewSec > 0 && longestNewSec >= maxAllSec) badge = "自己ベスト";
+  else if (longestNewThisWeekSec > 0 && longestNewThisWeekSec >= maxWeekSec) badge = "今週いちばん長いフライト";
+
+  return { weekBeforeSec, weekAfterSec, totalBeforeSec, totalAfterSec, badge };
+}
 
 class RegisterScreen {
   readonly element: HTMLElement;
@@ -207,31 +251,16 @@ class RegisterScreen {
     const capped = validChecks.some((p) => p.dailyCapApplied);
     const mult = validChecks[0] ?? { multiplierNum: 1, multiplierDen: 1 };
 
-    // 今週・通算の飛行時間（実際に飛んだ秒数。上限で削らない＝「飛んだ時間」）
-    const weekStart = jstWeekStart(new Date()).getTime();
-    const totalBeforeSec = this.myLogs.reduce((s, l) => s + Math.max(0, l.duration_sec), 0);
-    const weekBeforeSec = this.myLogs
-      .filter((l) => Date.parse(l.started_at) >= weekStart)
-      .reduce((s, l) => s + Math.max(0, l.duration_sec), 0);
-
-    const totalAfterSec = totalBeforeSec + flightSec;
-    const weekAfterSec = weekBeforeSec + flightSec;
+    // 今週・通算の飛行時間と「ひとこと」（飛んだ秒数。上限で削らない＝「飛んだ時間」）。
+    // 今週の判定は stats と同じ共通関数に任せる（今週でないログは今週を増やさない）。
+    const { weekBeforeSec, weekAfterSec, totalBeforeSec, totalAfterSec, badge } =
+      computeFlightProgress(this.myLogs, registerable);
 
     // 通算の「次の節目」（分）。今の通算を超える最初の節目を探す。
     const milestonesMin = FLIGHT_MILESTONE_HOURS.map((h) => h * 60);
     const totalAfterMin = Math.floor(totalAfterSec / 60);
     const nextMilestoneMin = milestonesMin.find((m) => m > totalAfterMin) ?? null;
     const prevMilestoneMin = [...milestonesMin].reverse().find((m) => m <= totalAfterMin) ?? 0;
-
-    // ひとこと：自己ベスト or 今週いちばん
-    const longestNewSec = registerable.reduce((m, r) => Math.max(m, r.duration_sec), 0);
-    const maxAllSec = this.myLogs.reduce((m, l) => Math.max(m, l.duration_sec), 0);
-    const maxWeekSec = this.myLogs
-      .filter((l) => Date.parse(l.started_at) >= weekStart)
-      .reduce((m, l) => Math.max(m, l.duration_sec), 0);
-    let badge: string | null = null;
-    if (longestNewSec > 0 && longestNewSec >= maxAllSec) badge = "自己ベスト";
-    else if (longestNewSec > 0 && longestNewSec >= maxWeekSec) badge = "今週いちばん長いフライト";
 
     const first = records[0];
     const headerText = first
