@@ -2,7 +2,7 @@
 import type { RouterContext } from "../router";
 import { buildStatsShell } from "../stats-shell";
 import {
-  loadGame, sumSec, thisWeek, flightDays, currentStreak,
+  loadGame, sumSec, thisWeekSec, flightDays, currentStreak,
   grassLevel, addDays, todayYmd,
 } from "../stats-data";
 import { fmtClock, fmtHM, fmtDateJa, fmtTimeJa, jstDateOf, jstWeekStart } from "../format";
@@ -30,7 +30,7 @@ export async function mount(root: HTMLElement, ctx: RouterContext): Promise<void
   }
 
   const totalMin = Math.floor(sumSec(myLogs) / 60);
-  const weekMin = Math.floor(sumSec(thisWeek(myLogs)) / 60);
+  const weekMin = Math.floor(thisWeekSec(myLogs) / 60);
   const streak = currentStreak(flightDays(myLogs));
   const longestSec = myLogs.reduce((m, l) => Math.max(m, l.duration_sec), 0);
 
