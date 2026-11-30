@@ -13,8 +13,8 @@ export async function loadBoardSummary(): Promise<BoardSummary> {
   const store = new LocalStore();
   const { season, teams, members } = await store.loadSeason();
   const { logs, moves } = await store.loadEvents(season.id);
-  // engine の人数補正は「参加時刻」だけを見るので、Member から必要分だけ渡す。
-  const memberJoins = members.map((m) => ({ team_id: m.team_id, joined_at: m.joined_at }));
+  // engine の人数補正は「参加時刻」と本人判定（id）を見るので、Member から必要分だけ渡す。
+  const memberJoins = members.map((m) => ({ id: m.id, team_id: m.team_id, joined_at: m.joined_at }));
   const state = replay(b9f, season, teams, logs, moves, memberJoins);
   return getBoardSummary(state);
 }

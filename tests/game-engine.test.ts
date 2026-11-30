@@ -25,8 +25,9 @@ const TEAMS: Team[] = [
 // 参加時刻は、特に断りがなければシーズン開始前にして「ずっといた人」として扱う。
 function makeMembers(countA: number, countB: number, joinedAt = "2026-01-01T00:00:00Z"): MemberJoin[] {
   const members: MemberJoin[] = [];
-  for (let i = 0; i < countA; i++) members.push({ team_id: "A", joined_at: joinedAt });
-  for (let i = 0; i < countB; i++) members.push({ team_id: "B", joined_at: joinedAt });
+  // id は本人判定用（必須）。ここでは登録者（u1/u2）と一致しない無名メンバーとして id を振る。
+  for (let i = 0; i < countA; i++) members.push({ id: `A${i}`, team_id: "A", joined_at: joinedAt });
+  for (let i = 0; i < countB; i++) members.push({ id: `B${i}`, team_id: "B", joined_at: joinedAt });
   return members;
 }
 
@@ -180,15 +181,15 @@ describe("人数ベースの倍率（calcTeamMultiplier）", () => {
   it("ログの後に人が増えても、そのログの点数は変わらない", () => {
     // A が1人のときに15分ログを登録（この時点で B は0人 → 倍率1 → 15pt）
     const log = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-01T01:00:00Z", created_at: "2026-06-01T01:00:00Z" });
-    const before: MemberJoin[] = [{ team_id: "A", joined_at: "2026-06-01T00:00:00Z" }];
+    const before: MemberJoin[] = [{ id: "a1", team_id: "A", joined_at: "2026-06-01T00:00:00Z" }];
     const stateBefore = replay(b9f, BASE_SEASON, TEAMS, [log], [], before);
     expect(stateBefore.points.A).toBe(25 + 15);
 
     // あとから B が2人参加（ログより後の時刻）→ 過去ログの倍率は変わらない
     const after: MemberJoin[] = [
       ...before,
-      { team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
-      { team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
+      { id: "b1", team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
+      { id: "b2", team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
     ];
     const stateAfter = replay(b9f, BASE_SEASON, TEAMS, [log], [], after);
     expect(stateAfter.points.A).toBe(25 + 15);
@@ -199,6 +200,79 @@ describe("人数ベースの倍率（calcTeamMultiplier）", () => {
     expect(() => replay(b9f, BASE_SEASON, TEAMS, [log], [])).not.toThrow();
     const state = replay(b9f, BASE_SEASON, TEAMS, [log], []);
     expect(state.points.A).toBe(25 + 15);
+  });
+});
+
+describe("チームに参加する前の飛行は 0pt（参加日の0時JST基準）", () => {
+  // 本人判定に id が要るので、ここでは id つきの MemberJoin を使う。
+  it("参加日の前日の飛行は0pt、参加日の0時以降（参加時刻より前でも）は数える", () => {
+    // 本人 u1 は 2026-06-10T09:00Z（JST 18:00、参加日 = 2026-06-10）に参加。
+    const members: MemberJoin[] = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
+    // 前日（JST 2026-06-09）の飛行 → 0pt
+    const prevDay = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-09T05:00:00Z" });
+    // 参加日（JST 2026-06-10）の、参加時刻（09:00Z）より前（01:00Z = JST 10:00）の飛行 → 数える
+    const joinDayEarly = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-10T01:00:00Z" });
+    const state = replay(b9f, BASE_SEASON, TEAMS, [prevDay, joinDayEarly], [], members);
+    expect(state.points.A).toBe(25 + 15); // 前日分は0pt、参加日分の15分だけ入る
+    expect(state.perLog[prevDay.id].earnedPoints).toBe(0);
+    expect(state.perLog[joinDayEarly.id].earnedPoints).toBe(15);
+  });
+
+  it("設定 countPreJoinFlights=true なら参加前でも数える", () => {
+    const rules: Rules = { ...DEFAULT_RULES, countPreJoinFlights: true };
+    const season = { ...BASE_SEASON, rules };
+    const members: MemberJoin[] = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
+    const prevDay = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-09T05:00:00Z" });
+    const state = replay(b9f, season, TEAMS, [prevDay], [], members);
+    expect(state.points.A).toBe(25 + 15); // 参加前でも数える設定
+  });
+});
+
+describe("倍率は飛んだ時点の人数で数える（本人は必ず数える）", () => {
+  it("B が2人の時期に飛んだログを、3人目の参加後に登録しても倍率は2人のまま", () => {
+    // 飛んだ時点（2026-06-05）は A=3, B=2 → B の倍率は 3/2。
+    const whenFlown: MemberJoin[] = [
+      { id: "b1", team_id: "B", joined_at: "2026-06-01T00:00:00Z" },
+      { id: "b2", team_id: "B", joined_at: "2026-06-01T00:00:00Z" },
+      { id: "a1", team_id: "A", joined_at: "2026-06-01T00:00:00Z" },
+      { id: "a2", team_id: "A", joined_at: "2026-06-01T00:00:00Z" },
+      { id: "a3", team_id: "A", joined_at: "2026-06-01T00:00:00Z" },
+    ];
+    // created_at（登録時刻 06-20）は 3人目 b3 の参加（06-10）より後。
+    // 旧ルール（登録時刻の人数）なら B=3 で倍率 3/3=1 になってしまうが、
+    // 新ルール（飛んだ時点の人数）なら B=2 のまま。
+    const log = makeLog({ user_id: "b1", team_id: "B", duration_sec: 30 * 60, started_at: "2026-06-05T01:00:00Z", created_at: "2026-06-20T00:00:00Z" });
+    const after: MemberJoin[] = [...whenFlown, { id: "b3", team_id: "B", joined_at: "2026-06-10T00:00:00Z" }];
+    const state = replay(b9f, BASE_SEASON, TEAMS, [log], [], after);
+    expect(state.points.B).toBe(25 + 45); // floor(30 * 3/2) = 45
+  });
+
+  it("参加日の参加前の飛行でも、本人が人数に入る", () => {
+    // A は2人（ずっといる）。B は本人 b1 だけで、参加日の参加前に飛ぶ。
+    // 本人を数えないと B=0 → 倍率1。数えれば B=1, A=2 → 倍率 2/1。
+    const members: MemberJoin[] = [
+      { id: "a1", team_id: "A", joined_at: "2026-01-01T00:00:00Z" },
+      { id: "a2", team_id: "A", joined_at: "2026-01-01T00:00:00Z" },
+      { id: "b1", team_id: "B", joined_at: "2026-06-10T09:00:00Z" },
+    ];
+    // b1 が参加日（06-10）の参加前（01:00Z = JST 10:00）に飛んだ15分
+    const log = makeLog({ user_id: "b1", team_id: "B", duration_sec: 15 * 60, started_at: "2026-06-10T01:00:00Z" });
+    const state = replay(b9f, BASE_SEASON, TEAMS, [log], [], members);
+    expect(state.points.B).toBe(25 + 30); // floor(15 * 2/1) = 30（本人を数えている証拠）
+  });
+
+  it("飛んだ後に人が増えても、そのログの点数は変わらない（id つきメンバー）", () => {
+    const base: MemberJoin[] = [
+      { id: "b1", team_id: "B", joined_at: "2026-06-01T00:00:00Z" },
+      { id: "a1", team_id: "A", joined_at: "2026-06-01T00:00:00Z" },
+      { id: "a2", team_id: "A", joined_at: "2026-06-01T00:00:00Z" },
+    ];
+    const log = makeLog({ user_id: "b1", team_id: "B", duration_sec: 15 * 60, started_at: "2026-06-05T01:00:00Z", created_at: "2026-06-05T02:00:00Z" });
+    const before = replay(b9f, BASE_SEASON, TEAMS, [log], [], base);
+    expect(before.points.B).toBe(25 + 30); // A=2, B=1 → 2/1 → 30
+    const grown: MemberJoin[] = [...base, { id: "b2", team_id: "B", joined_at: "2026-06-20T00:00:00Z" }];
+    const after = replay(b9f, BASE_SEASON, TEAMS, [log], [], grown);
+    expect(after.points.B).toBe(25 + 30); // b2 は飛行後の参加なので倍率は変わらない
   });
 });
 

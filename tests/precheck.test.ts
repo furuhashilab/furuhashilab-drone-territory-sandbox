@@ -59,12 +59,37 @@ describe("precheckLog: シーズン判定", () => {
     expect(result.earnedPoints).toBe(15);
   });
 
-  it("シーズン開始より前は期間外", () => {
+  it("シーズン開始より前は期間外（登録はブロックされる）", () => {
     const season: Season = { ...BASE_SEASON, starts_at: "2026-07-01T00:00:00Z" };
     const record = makeRecord({ started_at: "2026-06-01T01:00:00Z", ended_at: "2026-06-01T01:15:00Z" });
     const result = precheckLog(record, "u1", "A", season, TEAMS, [], emptyState, DEFAULT_RULES);
     expect(result.outsideSeason).toBe(true);
     expect(result.earnedPoints).toBe(0);
+    expect(result.canRegister).toBe(false); // 期間外はブロック
+    expect(result.reason).toBe("outside_season");
+  });
+});
+
+describe("precheckLog: チームに参加する前の飛行", () => {
+  // 本人 u1 は 2026-06-10T09:00Z（JST 18:00、参加日 = 2026-06-10）に参加。
+  const members = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
+
+  it("参加日の前日の飛行はブロックされ before_join になる", () => {
+    const record = makeRecord({ started_at: "2026-06-09T05:00:00Z", ended_at: "2026-06-09T05:15:00Z" });
+    const result = precheckLog(record, "u1", "A", BASE_SEASON, TEAMS, [], emptyState, DEFAULT_RULES, members);
+    expect(result.canRegister).toBe(false);
+    expect(result.reason).toBe("before_join");
+    expect(result.beforeJoin).toBe(true);
+    expect(result.earnedPoints).toBe(0);
+  });
+
+  it("参加日の0時以降なら、参加時刻より前でも登録でき点が入る", () => {
+    // started 2026-06-10T01:00:00Z = JST 10:00（参加日と同じ日、参加時刻 09:00Z より前）
+    const record = makeRecord({ started_at: "2026-06-10T01:00:00Z", ended_at: "2026-06-10T01:15:00Z" });
+    const result = precheckLog(record, "u1", "A", BASE_SEASON, TEAMS, [], emptyState, DEFAULT_RULES, members);
+    expect(result.canRegister).toBe(true);
+    expect(result.beforeJoin).toBe(false);
+    expect(result.earnedPoints).toBe(15); // 本人のみ → 倍率1 → 15分で15pt
   });
 });
 
