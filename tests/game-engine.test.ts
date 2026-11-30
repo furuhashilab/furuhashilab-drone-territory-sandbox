@@ -25,8 +25,9 @@ const TEAMS: Team[] = [
 // 参加時刻は、特に断りがなければシーズン開始前にして「ずっといた人」として扱う。
 function makeMembers(countA: number, countB: number, joinedAt = "2026-01-01T00:00:00Z"): MemberJoin[] {
   const members: MemberJoin[] = [];
-  for (let i = 0; i < countA; i++) members.push({ team_id: "A", joined_at: joinedAt });
-  for (let i = 0; i < countB; i++) members.push({ team_id: "B", joined_at: joinedAt });
+  // id は本人判定用（必須）。ここでは登録者（u1/u2）と一致しない無名メンバーとして id を振る。
+  for (let i = 0; i < countA; i++) members.push({ id: `A${i}`, team_id: "A", joined_at: joinedAt });
+  for (let i = 0; i < countB; i++) members.push({ id: `B${i}`, team_id: "B", joined_at: joinedAt });
   return members;
 }
 
@@ -180,15 +181,15 @@ describe("人数ベースの倍率（calcTeamMultiplier）", () => {
   it("ログの後に人が増えても、そのログの点数は変わらない", () => {
     // A が1人のときに15分ログを登録（この時点で B は0人 → 倍率1 → 15pt）
     const log = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-01T01:00:00Z", created_at: "2026-06-01T01:00:00Z" });
-    const before: MemberJoin[] = [{ team_id: "A", joined_at: "2026-06-01T00:00:00Z" }];
+    const before: MemberJoin[] = [{ id: "a1", team_id: "A", joined_at: "2026-06-01T00:00:00Z" }];
     const stateBefore = replay(b9f, BASE_SEASON, TEAMS, [log], [], before);
     expect(stateBefore.points.A).toBe(25 + 15);
 
     // あとから B が2人参加（ログより後の時刻）→ 過去ログの倍率は変わらない
     const after: MemberJoin[] = [
       ...before,
-      { team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
-      { team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
+      { id: "b1", team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
+      { id: "b2", team_id: "B", joined_at: "2026-06-01T05:00:00Z" },
     ];
     const stateAfter = replay(b9f, BASE_SEASON, TEAMS, [log], [], after);
     expect(stateAfter.points.A).toBe(25 + 15);

@@ -86,10 +86,10 @@ describe("飛行ログの倍率は飛んだ時点で固定される", () => {
   it("ログごとに、飛んだ時点の人数の倍率が履歴に残る（あとで人が増えても過去は変わらない）", () => {
     // A は2人（ずっといる）。B は1人→途中でもう1人参加。
     const members: MemberJoin[] = [
-      { team_id: "A", joined_at: "2026-05-01T00:00:00Z" },
-      { team_id: "A", joined_at: "2026-05-01T00:00:00Z" },
-      { team_id: "B", joined_at: "2026-05-01T00:00:00Z" },
-      { team_id: "B", joined_at: "2026-06-01T12:00:00Z" }, // 2本目の前に参加
+      { id: "a1", team_id: "A", joined_at: "2026-05-01T00:00:00Z" },
+      { id: "a2", team_id: "A", joined_at: "2026-05-01T00:00:00Z" },
+      { id: "b1", team_id: "B", joined_at: "2026-05-01T00:00:00Z" }, // 登録者 b1 本人
+      { id: "b2", team_id: "B", joined_at: "2026-06-01T12:00:00Z" }, // 2本目の前に参加
     ];
     const logs: LogEvent[] = [
       log({ user_id: "b1", team_id: "B", sec: 10 * 60, at: "2026-06-01T10:00:00Z", created: "2026-06-01T10:00:00Z" }), // B=1 → 2/1

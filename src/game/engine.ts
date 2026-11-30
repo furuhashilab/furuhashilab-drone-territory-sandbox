@@ -59,10 +59,11 @@ export type Team = {
 
 // 人数補正の計算に使う最小限のメンバー情報。
 // 参加時刻は「そのログを飛んだ時点で何人いたか」を数えるのに使う（headcountsForLog）。
-// id は、そのログの登録者（LogEvent.user_id）が自分自身かを見分けるのに使う。
-// store の Member 型も id・team_id・joined_at を持つので、そのまま渡せる（id は任意）。
+// id は、そのログの登録者（LogEvent.user_id）が自分自身かを見分けるのに使う（本人判定・参加前判定）。
+// id を省けると渡し忘れに気づけず判定が黙って無効になるため、必須にしている。
+// store の Member 型も id・team_id・joined_at を持つので、そのまま渡せる。
 export type MemberJoin = {
-  id?: string;        // メンバーの ID（LogEvent.user_id と対応）。本人判定に使う
+  id: string;         // メンバーの ID（LogEvent.user_id と対応）。本人判定に使う
   team_id: string;
   joined_at: string;  // ISO 8601
 };
@@ -227,7 +228,7 @@ export function headcountsForLog(
   for (const m of members) {
     const joinedByThen = Date.parse(m.joined_at) <= atMs;
     if (joinedByThen) hc[m.team_id] = (hc[m.team_id] ?? 0) + 1;
-    if (m.id !== undefined && m.id === log.user_id) {
+    if (m.id === log.user_id) {
       selfFound = true;
       if (joinedByThen) selfCounted = true;
     }
@@ -244,7 +245,7 @@ export function headcountsForLog(
  * - members に本人（id 一致）が無いときは判定できないので false（従来どおり数える）。
  */
 export function isBeforeJoin(startedAt: string, userId: string, members: MemberJoin[]): boolean {
-  const self = members.find((m) => m.id !== undefined && m.id === userId);
+  const self = members.find((m) => m.id === userId);
   if (!self) return false;
   return jstDate(startedAt) < jstDate(self.joined_at);
 }
