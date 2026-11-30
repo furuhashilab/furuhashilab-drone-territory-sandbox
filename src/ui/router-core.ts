@@ -8,6 +8,7 @@ export type ScreenId =
   | "home"
   | "register"
   | "menu"
+  | "howto"
   | "stats-me"
   | "stats-team"
   | "stats-history";
@@ -19,6 +20,7 @@ export const SCREEN_IDS: ScreenId[] = [
   "home",
   "register",
   "menu",
+  "howto",
   "stats-me",
   "stats-team",
   "stats-history",

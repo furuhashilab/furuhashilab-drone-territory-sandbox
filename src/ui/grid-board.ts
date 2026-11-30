@@ -28,7 +28,8 @@ const MAX_CELL = 44;
 // 盾の印（SF の防御フィールド風）。六角形の外枠と内側の格子。
 // ひびのときは .cracked を付けると、CSS 側でひびの線を見せ、光を弱めてちらつかせる。
 // 色は CSS（currentColor）で与える＝ tokens.css の変数だけを使う。
-const SHIELD_MARK_SVG = `
+// 遊び方画面（howto）でも同じ印を見せたいので export する（説明と盤面で見た目をそろえるため）。
+export const SHIELD_MARK_SVG = `
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <polygon class="s-hex" points="12,2 21,7 21,17 12,22 3,17 3,7" />
     <polygon class="s-hex-in" points="12,6 17.2,9 17.2,15 12,18 6.8,15 6.8,9" />

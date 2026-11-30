@@ -20,9 +20,6 @@ export async function mount(parent: HTMLElement, ctx: RouterContext): Promise<vo
     ctx.navigate("home");
     return;
   }
-  const { season } = await store.loadSeason();
-  const rules = season.rules;
-
   root = document.createElement("div");
   root.className = "menu-screen";
   root.dataset.screen = "menu";
@@ -57,31 +54,9 @@ export async function mount(parent: HTMLElement, ctx: RouterContext): Promise<vo
     </div>
     <div class="sheet-body menu-body">
       <div class="menu-section">
-        <div class="menu-section-title">遊び方</div>
-        <div class="how-to-play">
-          <p>ドローンを飛ばして飛行ログを登録するとポイントが入ります。</p>
-          <p>ポイントを使って盤面のマスを取ります（隣接するマスから広げます）。</p>
-          <p>空きマスは ${rules.costNeutral}pt、相手のマスは ${rules.costSteal}pt かかります。</p>
-          <p>部屋を全部取ると ${rules.roomBonus}pt ボーナスが入ります。</p>
-          <p>1日の飛行時間は ${rules.dailyCapMinutes}分まで数えます。</p>
-          <p>ミサイル（${rules.missileCost}pt）：相手のマスを中立に戻す。シールドには2回当てると壊れる。</p>
-          <p>シールド（${rules.shieldCost}pt）：普通には奪われなくなる。壊れるまで残る。</p>
-        </div>
-      </div>
-      <div class="menu-section">
-        <div class="menu-section-title">現在のルール</div>
-        <div class="rules-table">
-          ${Object.entries({
-            開始ポイント: `${rules.startPoints}pt`,
-            "1分あたり": `${rules.pointsPerMinute}pt`,
-            空きマス: `${rules.costNeutral}pt`,
-            相手マス: `${rules.costSteal}pt`,
-            部屋ボーナス: `${rules.roomBonus}pt`,
-            "1日の上限": `${rules.dailyCapMinutes}分`,
-          })
-            .map(([k, v]) => `<div class="rule-row"><span>${k}</span><span class="num">${v}</span></div>`)
-            .join("")}
-        </div>
+        <button class="menu-nav-item howto-entry">
+          <span>遊び方</span><span class="menu-nav-chevron" aria-hidden="true">›</span>
+        </button>
       </div>
       <div class="menu-section">
         <div class="menu-section-title">DJI ログの場所</div>
@@ -95,6 +70,10 @@ export async function mount(parent: HTMLElement, ctx: RouterContext): Promise<vo
 
   // 閉じる：1つ前の画面に戻る（戻るジェスチャーと同じ）。
   root.querySelector(".menu-close")!.addEventListener("click", () => ctx.back());
+
+  // 遊び方：独立した画面（#/howto）を開く。もとはここに地の文とルール表があったが、
+  // 二重だったので howto 画面にまとめ、メニューからはその入口だけを置く。
+  root.querySelector(".howto-entry")!.addEventListener("click", () => ctx.navigate("howto"));
 
   // 名前を変える：name 画面を変更用（?edit）で開く。チームは変えられない。
   root.querySelector(".name-edit-btn")?.addEventListener("click", () => ctx.navigate("name", "edit"));

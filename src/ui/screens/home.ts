@@ -26,6 +26,7 @@ export async function mount(root: HTMLElement, ctx: RouterContext): Promise<void
     openRegister: () => ctx.navigate("register"),
     openStats: () => ctx.navigate("stats-me"),
     openMenu: () => ctx.navigate("menu"),
+    openHowto: () => ctx.navigate("howto"),
   });
   root.appendChild(home.element);
 }
