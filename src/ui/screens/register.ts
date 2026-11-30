@@ -9,9 +9,6 @@ import { LocalStore } from "../../store/local";
 import type { Me } from "../../store/types";
 import type { FlightRecord } from "../../flightlog/types";
 import { parseFlightLog } from "../../flightlog/index";
-import { GpxParseError } from "../../flightlog/gpx";
-import { NotDjiLogError } from "../../flightlog/dji-summary";
-import { FlightRecordJsonError } from "../../flightlog/flightrecord-json";
 import type { LogEvent, Season, Team, GameState, MemberJoin } from "../../game/engine";
 import { replay, maxNeutralClaims } from "../../game/engine";
 import { precheckLog } from "../../game/precheck";
@@ -21,6 +18,27 @@ import { FLIGHT_MILESTONE_HOURS } from "../../config/settings";
 import { fmtClock, fmtHM, fmtDateJa, fmtTimeJa } from "../format";
 import { sumSec, thisWeek, thisWeekSec } from "../stats-data";
 import type { TimedFlight } from "../stats-data";
+
+// 飛行ログとして読めなかったファイル（名前とサイズだけ扱う。中身は読まない・出さない）。
+export type UnreadableFile = { name: string; size: number };
+
+/**
+ * 複数選択したファイルの解析結果を「読めたログ」と「読めなかったファイル」に仕分ける。
+ * 1本の失敗で全体を止めないための要（Promise.allSettled の結果を渡す）。
+ * 画面から切り出してテストしやすくしてある。
+ */
+export function splitParseResults(
+  files: { name: string; size: number }[],
+  settled: PromiseSettledResult<FlightRecord>[],
+): { records: FlightRecord[]; unreadable: UnreadableFile[] } {
+  const records: FlightRecord[] = [];
+  const unreadable: UnreadableFile[] = [];
+  settled.forEach((r, i) => {
+    if (r.status === "fulfilled") records.push(r.value);
+    else unreadable.push({ name: files[i].name, size: files[i].size });
+  });
+  return { records, unreadable };
+}
 
 // 確認・完了で共通して使う計算済みの値（登録の前後で数字が動かないよう一度だけ作る）。
 type RichView = {
@@ -44,6 +62,7 @@ type RichView = {
   teamPointsAfter: number;
   claimableCells: number;   // 「N マス取りに行く」
   invalids: { text: string }[];
+  skipped: UnreadableFile[];  // 飛行ログではないため候補から外したファイル
   registerable: FlightRecord[];
 };
 
@@ -98,7 +117,6 @@ class RegisterScreen {
   private memberJoins: MemberJoin[] = [];
   private myLogs: LogEvent[] = [];
   private state!: GameState;
-  private records: FlightRecord[] = [];
   private rich: RichView | null = null;
 
   constructor(private ctx: RouterContext) {
@@ -131,7 +149,6 @@ class RegisterScreen {
 
   // ---- 選ぶ ----
   private renderPick(): void {
-    this.records = [];
     this.rich = null;
     const isSecure = window.isSecureContext;
     const isDemo = this.store instanceof LocalStore;
@@ -156,7 +173,8 @@ class RegisterScreen {
           <details class="dji-hint">
             <summary>▸ DJI のログはどこにある？</summary>
             <div class="dji-hint-body">
-              <p>ブラウズ → この iPhone 内 → DJI Fly → FlightRecords</p>
+              <p>ブラウズ → この iPhone 内 → DJI Fly のフォルダ（「Record」で検索すると早い）。</p>
+              <p>名前が <b>].txt</b> で終わるものを選ぶ。末尾に数字が付いたもの（…txt_1601005 など）は管理用ファイルなので選ばない。</p>
               <p>飛んでいない短い記録も残るので、ファイルの大きいものを選ぶ。</p>
             </div>
           </details>
@@ -168,8 +186,11 @@ class RegisterScreen {
     this.element.querySelector(".reg-close")!.addEventListener("click", () => this.close());
     if (isSecure) {
       const input = this.element.querySelector(".file-input") as HTMLInputElement;
-      const pickArea = this.element.querySelector(".file-pick-area") as HTMLElement;
-      pickArea.addEventListener("click", () => input.click());
+      // ラベル（.file-pick-area）が input を内包しているので、タップはラベルのネイティブ動作だけで
+      // ファイル選択が開く。ここで input.click() を重ねて呼ぶと、input が click を2回受け取り、
+      // iOS Safari では2回目が選択を開き直して、選択確定後の change を握りつぶす。
+      // その結果「ファイルは選べるのに登録に進めない（何も起きない）」状態になるため、手動の
+      // click は呼ばず、ラベルのネイティブ動作だけに任せる。
       input.addEventListener("change", () => {
         if (input.files?.length) void this.handleFiles(Array.from(input.files));
       });
@@ -203,29 +224,37 @@ class RegisterScreen {
   }
 
   private async handleFiles(files: File[]): Promise<void> {
-    try {
-      this.records = await Promise.all(files.map((f) => parseFlightLog(f)));
-      this.rich = this.computeRich(this.records);
-      this.renderRich(false);
-    } catch (err) {
-      const msg =
-        err instanceof GpxParseError || err instanceof NotDjiLogError || err instanceof FlightRecordJsonError
-          ? err.message
-          : "ファイルを読み取れませんでした";
-      this.showPickError(msg);
+    // 1本ずつ独立して読む。Promise.all だと1本の失敗で全体が止まり、読めたログまで捨ててしまうため
+    // allSettled を使い、読めたものは候補に、読めなかったものは一覧に回す（1本の失敗で全滅させない）。
+    const settled = await Promise.allSettled(files.map((f) => parseFlightLog(f)));
+    const { records, unreadable } = splitParseResults(files, settled);
+
+    // 1本も読めなかったら、選ぶ画面にとどまって理由を出す（黙って何も起きない状態をなくす）。
+    if (records.length === 0) {
+      this.showPickError(unreadable);
+      return;
     }
+
+    this.rich = this.computeRich(records, unreadable);
+    this.renderRich(false);
   }
 
-  private showPickError(msg: string): void {
+  // 飛行ログとして読めなかったファイルを、選ぶ画面の上に出す。中身は出さず、名前とサイズだけ。
+  private showPickError(unreadable: UnreadableFile[]): void {
     this.element.querySelector(".parse-error")?.remove();
     const div = document.createElement("div");
     div.className = "parse-error";
-    div.textContent = msg;
+    div.innerHTML = `
+      <p class="parse-error-title">このファイルは飛行ログではありません</p>
+      <p>名前が <b>].txt</b> で終わるファイルを選んでください（例：FlightRecord_2026-06-21_[09-13-35].txt）。<br>
+      末尾に数字が付いたもの（…txt_1601005 など）は管理用ファイルなので選ばないでください。</p>
+      <ul class="parse-error-list">${unreadable.map((f) => `<li>${escapeHtml(f.name)}（${fmtBytes(f.size)}）</li>`).join("")}</ul>
+    `;
     this.element.querySelector(".reg-body")?.prepend(div);
   }
 
   // ---- 計算（engine の結果だけを使う） ----
-  private computeRich(records: FlightRecord[]): RichView {
+  private computeRich(records: FlightRecord[], skipped: UnreadableFile[] = []): RichView {
     const me = this.me!;
     const rules = this.season.rules;
     const prechecks = records.map((r) =>
@@ -291,6 +320,7 @@ class RegisterScreen {
       teamPointsAfter,
       claimableCells: maxNeutralClaims(teamPointsAfter, rules),
       invalids,
+      skipped,
       registerable,
     };
   }
@@ -332,6 +362,14 @@ class RegisterScreen {
 
     const invalidsHtml = v.invalids.length
       ? `<div class="reg-invalids">${v.invalids.map((x) => `<p>${x.text}</p>`).join("")}</div>`
+      : "";
+
+    // 飛行ログとして読めずにとばしたファイル（複数選択のとき、読めたログだけ候補にする）。
+    const skippedHtml = v.skipped.length
+      ? `<div class="reg-invalids reg-skipped">
+          <p>${v.skipped.length}件は飛行ログではないため、とばしました。</p>
+          <ul>${v.skipped.map((f) => `<li>${escapeHtml(f.name)}（${fmtBytes(f.size)}）</li>`).join("")}</ul>
+        </div>`
       : "";
 
     const canRegister = v.registerable.length > 0;
@@ -394,6 +432,7 @@ class RegisterScreen {
           </section>
 
           ${invalidsHtml}
+          ${skippedHtml}
 
           <div class="reg-actions">
             ${done ? `
@@ -463,6 +502,20 @@ function barStyle(color: string, done: boolean): string {
 // チーム色のうすい背景（16進6桁に 1F のアルファを足す）。
 function tint(color: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}1F` : "var(--surface-2)";
+}
+
+// ファイルサイズを読みやすく（275 B / 1.1 MB など）。
+function fmtBytes(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(0)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// ファイル名を画面に出すときの最低限のエスケープ（名前は利用者のファイル由来なので）。
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
+  );
 }
 
 let screen: RegisterScreen | null = null;
