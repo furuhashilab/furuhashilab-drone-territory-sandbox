@@ -11,10 +11,15 @@ type MakeDetailsOpts = {
   distanceRaw: number;
   durationMs?: number;
   maxHeight?: number;
+  productCode?: number;  // 機種コード（既定 182＝Neo）。対応表にない値のテストにも使う
+  aircraftName?: string; // 機体名（既定 "DJI Neo"）
 };
 
 function makeDetails(opts: MakeDetailsOpts): Uint8Array {
-  const { startIso, distanceRaw, durationMs = 241000, maxHeight = 5.0 } = opts;
+  const {
+    startIso, distanceRaw, durationMs = 241000, maxHeight = 5.0,
+    productCode = 182, aircraftName = "DJI Neo",
+  } = opts;
   const buf = new ArrayBuffer(DETAILS_SIZE);
   const dv = new DataView(buf);
   const u8 = new Uint8Array(buf);
@@ -32,8 +37,8 @@ function makeDetails(opts: MakeDetailsOpts): Uint8Array {
   dv.setFloat32(127, 1.1045360565185547, true);
   dv.setFloat32(131, 0.5, true);
   dv.setBigInt64(139, 1552n, true); // video_time（使わない）
-  dv.setUint8(271, 182); // DJI Neo
-  put(280, "DJI Neo", 32);
+  dv.setUint8(271, productCode); // 既定は 182（DJI Neo）
+  put(280, aircraftName, 32);
   put(312, "DUMMYSN000000001", 16);
   dv.setUint8(376, 1); // iOS
   u8.set([1, 21, 2], 377);

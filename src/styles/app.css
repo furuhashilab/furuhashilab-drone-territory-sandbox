@@ -392,7 +392,12 @@
   background: var(--surface-2);
   color: var(--text);
   font-size: var(--size-caption);
+  line-height: 1.6;
   margin-bottom: 12px;
+}
+.parse-error-title { font-weight: 700; margin: 0 0 6px; }
+.parse-error-list {
+  margin: 8px 0 0; padding-left: 18px; color: var(--text-sub); word-break: break-all;
 }
 
 /* ---- マスのシート ---- */
@@ -742,6 +747,8 @@
   background: var(--surface-2); font-size: var(--size-caption); color: var(--text-sub);
 }
 .reg-invalids p { margin: 2px 0; }
+.reg-skipped ul { margin: 4px 0 0; padding-left: 18px; word-break: break-all; }
+.reg-skipped li { margin: 2px 0; }
 
 .reg-actions { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
 .reg-done-label {
