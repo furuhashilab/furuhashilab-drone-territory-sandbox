@@ -26,6 +26,20 @@ beforeEach(() => {
   document.body.innerHTML = "";
 });
 
+// 本人の「参加日」を過去に固定して me.ts の localStorage を直接仕込む。
+// joinTeam() は参加時刻を実行時の「今」にするため、過去日付のサンプル飛行（2026-11-28）が
+// 「チームに参加する前の飛行」= 0pt と判定されてしまう（docs/requirements-v1.0.md U-14、
+// 2026-11-30 の追記）。ここは表示のテストなので、参加日を飛行より前に固定して本来の分数・点を出す。
+function seedSelf(team: "A" | "B", name: string, joinedAt = "2026-01-01T00:00:00Z"): void {
+  localStorage.setItem(
+    "drone-territory-me",
+    JSON.stringify({
+      selfId: `self-${name}`,
+      members: [{ member_id: `self-${name}`, team, display_name: name, joined_at: joinedAt }],
+    }),
+  );
+}
+
 describe("空の状態（参加直後・記録なし）", () => {
   it("自分タブは「まだ飛行ログがありません」を出して崩れない", async () => {
     joinTeam("A");
@@ -70,8 +84,8 @@ describe("チームタブ", () => {
 
 describe("ポイント履歴タブ", () => {
   it("名前を変えると、過去の履歴の名前も新しい名前になる", async () => {
-    joinTeam("A");
-    setDisplayName("じぶん");
+    // サンプル飛行（2026-11-28）より前に参加した本人として仕込む（上の seedSelf の説明を参照）。
+    seedSelf("A", "じぶん");
     await new LocalStore().registerLog(sampleRecord("sha-1"));
 
     const root = document.createElement("div");

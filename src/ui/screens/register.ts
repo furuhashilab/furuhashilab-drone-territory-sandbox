@@ -111,7 +111,7 @@ class RegisterScreen {
     const { season, teams, members } = await this.store.loadSeason();
     this.season = season;
     this.teams = teams;
-    this.memberJoins = members.map((m) => ({ team_id: m.team_id, joined_at: m.joined_at }));
+    this.memberJoins = members.map((m) => ({ id: m.id, team_id: m.team_id, joined_at: m.joined_at }));
     await this.reload();
     this.renderPick();
     // 下から出る動き
@@ -301,6 +301,8 @@ class RegisterScreen {
     if (p.reason === "overlap") return `${when} のフライトが他と時間が重なっています`;
     if (p.reason === "invalid_duration") return `${when} の飛行時間を読み取れませんでした`;
     if (p.reason === "outside_season") return `${when} のフライトはシーズン期間外です`;
+    // チームに参加する前の飛行はポイントにならない（参加日の0時JSTより前）。
+    if (p.reason === "before_join") return `${when} のフライトはチームに参加する前なので、ポイントになりません`;
     return `${when} のログは登録できません`;
   }
 

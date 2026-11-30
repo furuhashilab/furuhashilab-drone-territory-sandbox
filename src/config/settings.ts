@@ -28,3 +28,14 @@ export const FLIGHT_MILESTONE_HOURS = [1, 3, 5, 10, 20, 50, 100] as const; // �
 // 1週間の試算で見直す予定（docs/requirements-v1.0.md U-20）。
 export const MISSILE_COST = 20; // 叩き台
 export const SHIELD_COST = 20; // 叩き台
+
+// 倍率の人数を「いつの時点」で数えるか（U-14 付近、未決定）。
+// "flight_time"＝飛んだ時刻（started_at）の人数、"registration"＝登録時刻（created_at）の人数。
+// 飛んだ時刻にすると、相手チームに人が増えるのを待って登録して倍率を上げる、といった操作を防げる。
+// rules.ts の DEFAULT_RULES がこの値を読み、engine・precheck は season.rules 経由で参照する。
+export const MULTIPLIER_BASIS = "flight_time" as const; // 叩き台
+
+// チームに参加する前（参加日の0時JSTより前）の飛行をポイントに数えるか（U-14 付近、未決定）。
+// false にすると、シーズン途中で参加した人が参加前の数か月分をまとめて登録しても点にならない。
+// シーズン期間外と同じ扱い（記録は残すが0pt、理由を表示）。
+export const COUNT_PRE_JOIN_FLIGHTS = false; // 叩き台

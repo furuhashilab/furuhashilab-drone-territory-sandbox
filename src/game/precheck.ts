@@ -4,13 +4,13 @@ import type { Board, CellKey } from "../boards/types";
 import { cellExists } from "../boards/types";
 import type { Rules } from "./rules";
 import type { LogEvent, MoveEvent, Season, Team, GameState, MemberJoin, MissileCheck, ShieldCheck } from "./engine";
-import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes, calcTeamMultiplier, shieldOf, checkMissile, checkShield } from "./engine";
+import { replay, neighbors, jstDate, calcEarnedPoints, calcCellCost, calcRemainingCapMinutes, calcTeamMultiplier, headcountsForLog, isBeforeJoin, shieldOf, checkMissile, checkShield } from "./engine";
 import type { FlightRecord } from "../flightlog/types";
 
 // ログ登録の事前チェック結果
 export type LogPrecheck = {
   canRegister: boolean;
-  reason?: "duplicate" | "overlap" | "outside_season" | "invalid_duration";
+  reason?: "duplicate" | "overlap" | "outside_season" | "before_join" | "invalid_duration";
   duplicateInfo?: { registered_at: string; user_id: string };
   overlapInfo?: { started_at: string; ended_at: string };
   earnedPoints: number;        // 入るポイント（0 の場合もある）
@@ -18,6 +18,7 @@ export type LogPrecheck = {
   dailyCapApplied: boolean;    // 上限で削られた
   remainingCapMinutes: number; // 今日の残り枠
   outsideSeason: boolean;
+  beforeJoin: boolean;         // チームに参加する前の飛行（参加日の0時JSTより前）→ 0pt
   multiplierNum: number;       // 人数補正の分子（表示用。engine と同じ値）
   multiplierDen: number;       // 人数補正の分母
 };
@@ -48,11 +49,17 @@ export function precheckLog(
 ): LogPrecheck {
   const { started_at, ended_at, duration_sec, file_sha256 } = record;
 
-  // 人数補正（登録しようとしている「今」の人数で計算する）。engine と同じ calcTeamMultiplier を使う。
-  const headcounts: Record<string, number> = {};
-  for (const t of teams) headcounts[t.id] = 0;
-  for (const m of members) headcounts[m.team_id] = (headcounts[m.team_id] ?? 0) + 1;
+  // 人数補正は engine と同じ数え方（headcountsForLog）を使う。人数の数え方を二重に書かない。
+  // 飛んだ時刻（started_at）の人数で数え、登録する本人は必ず含める。
+  // created_at はまだ無い（登録前）ので started_at で代用する。既定は "flight_time" なので
+  // この代用は使われない（"registration" に切り替えたときだけの概算で、確定値は登録後の replay が出す）。
+  const previewLog = { started_at, created_at: started_at, user_id: userId, team_id: teamId };
+  const headcounts = headcountsForLog(previewLog, teams, members, rules.multiplierBasis);
   const [multiplierNum, multiplierDen] = calcTeamMultiplier(headcounts, teamId);
+
+  // チームに参加する前の飛行か（参加日の0時JSTより前）。engine と同じ isBeforeJoin を使う。
+  // 設定（rules.countPreJoinFlights）で「参加前も数える」に戻せる。
+  const beforeJoin = !rules.countPreJoinFlights && isBeforeJoin(started_at, userId, members);
 
   // 無効化されていないログの中で重複チェック
   const activeLogs = existingLogs.filter((l) => !l.voided_at);
@@ -69,6 +76,7 @@ export function precheckLog(
       dailyCapApplied: false,
       remainingCapMinutes: 0,
       outsideSeason: false,
+      beforeJoin: false,
       multiplierNum,
       multiplierDen,
     };
@@ -91,6 +99,7 @@ export function precheckLog(
       dailyCapApplied: false,
       remainingCapMinutes: 0,
       outsideSeason: false,
+      beforeJoin: false,
       multiplierNum,
       multiplierDen,
     };
@@ -111,6 +120,39 @@ export function precheckLog(
       dailyCapApplied: false,
       remainingCapMinutes: 0,
       outsideSeason,
+      beforeJoin,
+      multiplierNum,
+      multiplierDen,
+    };
+  }
+
+  // シーズン期間外・参加前は登録をブロックする（理由を invalids に出す）。
+  // engine 側では「保険」として 0pt のまま記録を残す（replay）ので、ここで弾いても
+  // 盤面のポイントは二重に増えない。期間外→参加前の順で理由を1つ返す。
+  if (outsideSeason) {
+    return {
+      canRegister: false,
+      reason: "outside_season",
+      earnedPoints: 0,
+      countedMinutes: 0,
+      dailyCapApplied: false,
+      remainingCapMinutes: 0,
+      outsideSeason,
+      beforeJoin,
+      multiplierNum,
+      multiplierDen,
+    };
+  }
+  if (beforeJoin) {
+    return {
+      canRegister: false,
+      reason: "before_join",
+      earnedPoints: 0,
+      countedMinutes: 0,
+      dailyCapApplied: false,
+      remainingCapMinutes: 0,
+      outsideSeason,
+      beforeJoin,
       multiplierNum,
       multiplierDen,
     };
@@ -128,9 +170,10 @@ export function precheckLog(
     });
   const remainingCapMinutes = calcRemainingCapMinutes(myLogsToday, rules);
 
+  // ここまで来たら期間内・参加後なので、飛行時間と上限だけで数える。
   const flightMinutes = Math.floor(duration_sec / 60);
-  const countedMinutes = outsideSeason ? 0 : Math.min(flightMinutes, remainingCapMinutes);
-  const dailyCapApplied = !outsideSeason && flightMinutes > remainingCapMinutes;
+  const countedMinutes = Math.min(flightMinutes, remainingCapMinutes);
+  const dailyCapApplied = flightMinutes > remainingCapMinutes;
 
   const earnedPoints = calcEarnedPoints(countedMinutes, rules, multiplierNum, multiplierDen);
 
@@ -143,6 +186,7 @@ export function precheckLog(
     dailyCapApplied,
     remainingCapMinutes,
     outsideSeason,
+    beforeJoin,
     multiplierNum,
     multiplierDen,
   };

@@ -25,7 +25,7 @@ export async function loadGame(): Promise<GameContext> {
   const { season, teams, members } = await store.loadSeason();
   const { logs, moves } = await store.loadEvents(season.id);
   const activeLogs = logs.filter((l) => !l.voided_at);
-  const memberJoins: MemberJoin[] = members.map((m) => ({ team_id: m.team_id, joined_at: m.joined_at }));
+  const memberJoins: MemberJoin[] = members.map((m) => ({ id: m.id, team_id: m.team_id, joined_at: m.joined_at }));
   const state = replay(b9f, season, teams, logs, moves, memberJoins);
   return { store, me, season, teams, members, logs: activeLogs, moves, state };
 }
