@@ -115,12 +115,28 @@
 .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .demo-label {
+  position: relative; /* 右端の「? 遊び方」を、帯の高さを変えずに重ねるため */
   text-align: center;
   font-size: var(--size-caption);
   color: var(--text-sub);
   padding: 2px 0 4px;
   background: var(--surface-2);
 }
+/* デモの帯の右端の「? 遊び方」。帯の高さは変えず、押せる範囲だけ 44px 以上にする
+   （絶対配置なので帯や盤面の大きさは変わらない）。 */
+.howto-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+}
+.howto-btn:active { opacity: 0.6; }
 
 /* 盤面 */
 .board-wrap {
@@ -435,6 +451,78 @@
   padding: 4px 0;
 }
 .menu-row label { font-size: var(--size-caption); color: var(--text-sub); }
+
+/* メニュー一番上の「遊び方 ›」。別画面（#/howto）への入口なので、ふつうの項目より目立たせる。 */
+.menu-nav-item {
+  width: 100%;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: var(--size-body);
+  font-weight: 600;
+  color: var(--text);
+}
+.menu-nav-item:active { opacity: 0.6; }
+.menu-nav-chevron { color: var(--text-sub); font-size: var(--size-head); }
+
+/* ============================================================
+   遊び方（画面：#/howto）
+   ============================================================ */
+/* menu と同じ、ヘッダー＋スクロール本文の明るい画面。
+   カードが背景から浮くよう、画面の地は var(--bg)、カードは var(--surface) にする
+   （紹介ページのルールカードと同じ関係）。 */
+.howto-screen {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.howto-cards { display: flex; flex-direction: column; gap: 12px; }
+
+/* カード（アイコン＋見出し＋1行）。形は紹介ページのルールカードに合わせる。 */
+.howto-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.howto-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+.howto-text { min-width: 0; }
+.howto-text h3 { font-size: var(--size-body); font-weight: 700; margin: 2px 0 6px; }
+.howto-text p { font-size: 14px; color: var(--text-sub); line-height: 1.6; margin: 0; }
+/* 補足の小さな注（倍率の話など）。本文よりさらに控えめに。 */
+.howto-note { margin-top: 6px !important; font-size: 12px !important; opacity: 0.85; }
+
+/* シールドの状態の見本：盤面と同じ盾の印を、無傷 → ひび → なし で3つ並べる。 */
+.howto-shield-demo { display: flex; gap: 12px; margin-top: 12px; }
+.howto-shield-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* 盾の印はチーム色のマスの上に出るので、見本でも同じチーム色のマスの上に重ねる。 */
+.howto-shield-cell {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--team-a);
+}
+.howto-shield-label { font-size: 12px; color: var(--text-sub); }
 
 /* ============================================================
    マス目盤面（GridBoard）— 地図を使わない盤面

@@ -14,6 +14,7 @@ import * as name from "./screens/name";
 import * as home from "./screens/home";
 import * as register from "./screens/register";
 import * as menu from "./screens/menu";
+import * as howto from "./screens/howto";
 import * as statsMe from "./screens/stats-me";
 import * as statsTeam from "./screens/stats-team";
 import * as statsHistory from "./screens/stats-history";
@@ -40,6 +41,7 @@ const SCREENS: Record<ScreenId, ScreenModule> = {
   home,
   register,
   menu,
+  howto,
   "stats-me": statsMe,
   "stats-team": statsTeam,
   "stats-history": statsHistory,

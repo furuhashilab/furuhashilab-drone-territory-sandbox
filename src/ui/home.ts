@@ -19,6 +19,7 @@ export type HomeNav = {
   openRegister(): void;
   openStats(): void;
   openMenu(): void;
+  openHowto(): void;
 };
 
 export class HomeScreen {
@@ -114,7 +115,10 @@ export class HomeScreen {
             <span class="score-pts num">0</span><span class="score-label"> pt</span>
           </div>
         </div>
-        ${this.isDemo ? '<div class="demo-label">デモ（この端末だけ）</div>' : ""}
+        ${this.isDemo ? `<div class="demo-label">
+          <span class="demo-label-text">デモ（この端末だけ）</span>
+          <button class="howto-btn" aria-label="遊び方">? 遊び方</button>
+        </div>` : ""}
       </div>
       <div class="board-wrap"></div>
       <div class="bottom-controls">
@@ -133,6 +137,8 @@ export class HomeScreen {
     this.el.querySelector(".stats-btn")!.addEventListener("click", () => this.nav.openStats());
     // メニューは独立した画面（#/menu）。シートではなく画面遷移にする。
     this.el.querySelector(".menu-btn")!.addEventListener("click", () => this.nav.openMenu());
+    // 遊び方は独立した画面（#/howto）。デモの帯の右端から開ける（≡ の中まで探さなくて済むように）。
+    this.el.querySelector(".howto-btn")?.addEventListener("click", () => this.nav.openHowto());
   }
 
   private async refresh(): Promise<void> {
