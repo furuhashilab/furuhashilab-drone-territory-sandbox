@@ -168,8 +168,10 @@ class RegisterScreen {
     this.element.querySelector(".reg-close")!.addEventListener("click", () => this.close());
     if (isSecure) {
       const input = this.element.querySelector(".file-input") as HTMLInputElement;
-      const pickArea = this.element.querySelector(".file-pick-area") as HTMLElement;
-      pickArea.addEventListener("click", () => input.click());
+      // ラベル（.file-pick-area）が input を内包しているので、タップはネイティブ動作だけで
+      // ファイル選択が開く。ここで input.click() を重ねて呼ぶと iOS Safari では選択後の
+      // change が発火しなくなり、「ファイルは選べるのに登録に進めない」状態になる。
+      // そのため手動の click は呼ばず、ラベルのネイティブ動作に任せる。
       input.addEventListener("change", () => {
         if (input.files?.length) void this.handleFiles(Array.from(input.files));
       });
