@@ -1,0 +1,491 @@
+/* オンボーディング（紹介・チーム選び・名前決め）の見た目。
+   色・余白・形は tokens.css の変数だけを使う。チーム色（青・橙）以外の色は足さない。
+
+   【なぜ .ob-root で配色トークンを上書きするか】
+   この3画面は「夜のカメラ越しに盤面を見る」意匠で、端末の設定に関わらず必ず暗い配色にする。
+   いまの tokens.css は暗い配色を @media (prefers-color-scheme: dark) のときだけ出すため、
+   明るい設定の端末では暗くできない。tokens.css は担当外で触れないので、ここで .ob-root に
+   暗い配色の値を割り当てて「常に暗い」を実現する（値は tokens.css のダーク時と同じ）。
+   恒久対応（tokens.css に強制ダークの仕組みを足す）は PR 本文に「必要な追加」として記す。 */
+.ob-root {
+  --bg: #0B0F14;
+  --surface: #151B23;
+  --surface-2: #1E2630;
+  --text: #F2F5F8;
+  --text-sub: #8B97A6;
+  --line: rgba(255, 255, 255, 0.10);
+  --cell-empty: rgba(255, 255, 255, 0.07);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* 本文の横幅。スマホでは全幅、PC では中央に寄せて広げすぎない。 */
+.ob-page {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+/* 画面ぴったり（team / name）用：最後のボタンを下端に寄せる縦並び。 */
+.ob-page--fill {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---- ボタン ---- */
+.ob-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--tap);
+  height: 56px;
+  border-radius: var(--radius-chip);
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  touch-action: manipulation;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+.ob-btn:active { opacity: 0.8; }
+.ob-btn--primary { background: var(--team-a); color: #fff; }
+.ob-btn--ghost {
+  height: 52px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 500;
+  font-size: 15px;
+}
+.ob-btn--disabled {
+  background: var(--surface-2);
+  color: var(--text-sub);
+  pointer-events: none;
+}
+
+/* 丸い戻るボタン */
+.ob-back {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+/* ============ intro（紹介ページ） ============ */
+.ob-intro .ob-page { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+
+/* ヒーロー：カメラ越しの画面 */
+.ob-hero {
+  position: relative;
+  height: 560px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--surface-2), var(--bg) 70%);
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* カメラの四隅のかぎ括弧 */
+.ob-hero-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--text-sub);
+  opacity: 0.6;
+}
+.ob-hero-corner.tl { top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; border-right: none; border-bottom: none; }
+.ob-hero-corner.tr { top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; border-left: none; border-bottom: none; }
+.ob-hero-corner.bl { bottom: 14px; left: 14px; border-right: none; border-top: none; }
+.ob-hero-corner.br { bottom: 14px; right: 14px; border-left: none; border-top: none; }
+
+/* REC / ALT の表示 */
+.ob-hud {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--size-caption);
+  color: var(--text-sub);
+  font-family: var(--font-num);
+  letter-spacing: 0.08em;
+  position: relative;
+  z-index: 3;
+}
+.ob-hud-rec { display: flex; align-items: center; gap: 6px; }
+.ob-rec-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--team-b);
+  animation: ob-rec-blink 1.4s steps(1) infinite;
+}
+@keyframes ob-rec-blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0.15; } }
+
+/* 傾けた盤面とドローン */
+.ob-hero-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.ob-tilt-board {
+  display: grid;
+  gap: 4px;
+  width: 300px;
+  transform: perspective(700px) rotateX(52deg) rotateZ(-6deg);
+  opacity: 0.9;
+}
+.ob-tilt-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--cell-empty);
+}
+.ob-tilt-cell.is-a { background: var(--team-a); opacity: 0.85; }
+.ob-tilt-cell.is-b { background: var(--team-b); opacity: 0.85; }
+
+.ob-drone {
+  position: absolute;
+  width: 92px;
+  top: 40%;
+  left: 50%;
+  margin-left: -46px;
+  animation: ob-drone-fly 6s var(--ease-out) infinite;
+}
+.ob-drone-shadow {
+  position: absolute;
+  top: calc(40% + 90px);
+  left: 50%;
+  width: 70px;
+  height: 14px;
+  margin-left: -35px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  filter: blur(4px);
+  animation: ob-shadow-pulse 6s var(--ease-out) infinite;
+}
+@keyframes ob-drone-fly {
+  0%, 100% { transform: translate(-30px, 0); }
+  50% { transform: translate(30px, -18px); }
+}
+@keyframes ob-shadow-pulse {
+  0%, 100% { transform: translateX(-30px) scale(1); opacity: 0.5; }
+  50% { transform: translateX(30px) scale(0.82); opacity: 0.35; }
+}
+.ob-rotor { transform-box: fill-box; transform-origin: center; animation: ob-spin 0.25s linear infinite; }
+@keyframes ob-spin { to { transform: rotate(360deg); } }
+
+/* ヒーロー下部の見出し */
+.ob-hero-foot { margin-top: auto; position: relative; z-index: 3; }
+.ob-hero-kicker { font-size: var(--size-caption); color: var(--text-sub); margin: 0 0 8px; }
+.ob-hero-title {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+  margin: 0;
+}
+.ob-hero-lead {
+  font-size: 15px;
+  color: var(--text-sub);
+  line-height: 1.7;
+  margin: 12px 0 0;
+}
+
+/* intro の各ブロック */
+.ob-section { margin-top: 36px; }
+.ob-section-title { font-size: 24px; font-weight: 900; margin: 0 0 16px; }
+.ob-section-lead { font-size: 15px; color: var(--text-sub); line-height: 1.7; margin: 0 0 16px; }
+
+.ob-cta-group { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+
+/* ルールの3枚のカード */
+.ob-rule-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  margin-bottom: 14px;
+}
+.ob-rule-icon {
+  width: 48px; height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+}
+.ob-rule-text h3 { font-size: var(--size-body); font-weight: 700; margin: 2px 0 6px; }
+.ob-rule-text p { font-size: 14px; color: var(--text-sub); line-height: 1.6; margin: 0; }
+
+/* 草カレンダー */
+.ob-grass-card { padding: 20px; border-radius: 18px; background: var(--surface); }
+.ob-grass-label { font-size: var(--size-caption); color: var(--text-sub); margin: 0 0 4px; }
+.ob-grass-total { font-size: 30px; font-weight: 600; font-family: var(--font-num); margin: 0 0 16px; }
+.ob-grass-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.ob-grass-cell { aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); }
+.ob-grass-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-top: 10px;
+}
+
+/* チーム紹介 */
+.ob-team-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ob-team-intro-card {
+  padding: 18px;
+  border-radius: 18px;
+  color: #fff;
+}
+.ob-team-intro-card.a { background: var(--team-a); }
+.ob-team-intro-card.b { background: var(--team-b); }
+.ob-team-intro-name { font-size: 26px; font-weight: 700; font-family: var(--font-num); }
+.ob-team-intro-sub { font-size: 14px; margin-top: 4px; opacity: 0.92; }
+
+/* 最後のブロック */
+.ob-final { text-align: center; margin-top: 40px; }
+.ob-final-title { font-size: 22px; font-weight: 900; line-height: 1.4; margin: 0 0 16px; }
+.ob-final-note { font-size: var(--size-caption); color: var(--text-sub); line-height: 1.6; margin: 12px 0 0; }
+
+/* ============ team（チームを選ぶ） ============ */
+.ob-head-row { display: flex; align-items: center; gap: 12px; }
+.ob-title { font-size: 26px; font-weight: 900; line-height: 1.25; margin: 0; }
+.ob-subtext { font-size: 14px; color: var(--text-sub); line-height: 1.6; margin: 0; }
+
+.ob-team-card {
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: #fff;
+  border: 3px solid transparent;
+  transition: opacity var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ob-team-card.a { background: var(--team-a); }
+.ob-team-card.b { background: var(--team-b); }
+.ob-team-card.selected { border-color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.ob-team-card.dim { opacity: 0.55; }
+.ob-team-card.full { opacity: 0.45; }
+.ob-team-card-top { display: flex; align-items: center; justify-content: space-between; }
+.ob-team-card-name { font-size: 26px; font-weight: 700; font-family: var(--font-num); }
+.ob-team-card-meta { font-size: 13px; line-height: 1.5; }
+
+/* 人数の丸 */
+.ob-dots { display: flex; gap: 6px; }
+.ob-dot { width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; }
+.ob-dot.filled { background: #fff; }
+.ob-dot.empty { border: 1.5px dashed rgba(255, 255, 255, 0.85); }
+
+/* 鍵マークの注意 */
+.ob-lock {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.ob-lock-icon { font-size: 18px; line-height: 1.4; flex-shrink: 0; }
+.ob-lock-title { font-size: 14px; font-weight: 700; margin: 0; }
+.ob-lock-sub { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin: 2px 0 0; }
+
+/* 現況バー */
+.ob-status-bar {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+.ob-status-top { display: flex; align-items: center; justify-content: space-between; }
+.ob-status-headline { font-size: 13px; }
+.ob-status-see { font-size: 14px; font-weight: 600; color: var(--text-sub); }
+.ob-status-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-sub);
+}
+.ob-status-days { color: var(--text-sub); }
+
+/* 青橙の割合バー */
+.ob-stripe { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; }
+.ob-stripe-a { background: var(--team-a); border-radius: 999px 0 0 999px; }
+.ob-stripe-b { background: var(--team-b); border-radius: 0 999px 999px 0; }
+
+/* 参加ボタン */
+.ob-join-wrap { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+
+/* ============ name（名前を決める） ============ */
+.ob-team-pill { display: flex; align-items: center; gap: 8px; }
+.ob-team-pill-dot { width: 10px; height: 10px; border-radius: 50%; }
+.ob-team-pill-text { font-size: 14px; color: var(--text-sub); }
+
+.ob-field-label { font-size: 13px; color: var(--text-sub); margin: 0 0 6px; }
+.ob-input {
+  width: 100%;
+  height: 60px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 2px solid var(--team-a);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  /* iPhone で入力時に拡大されないよう 16px 以上。意匠に合わせて大きめにする。 */
+  font-size: 22px;
+  font-weight: 700;
+}
+.ob-input::placeholder { color: var(--text-sub); opacity: 0.7; font-weight: 400; }
+.ob-field-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-sub);
+  min-height: 18px;
+}
+.ob-field-hint.error { color: var(--team-b); }
+
+/* プレビュー */
+.ob-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.ob-avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--team-a);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.ob-preview-text { min-width: 0; }
+.ob-preview-label { font-size: 12px; color: var(--text-sub); }
+.ob-preview-line { font-size: var(--size-body); font-weight: 700; margin-top: 2px; }
+.ob-preview-team { color: var(--text-sub); font-weight: 400; }
+
+.ob-note { font-size: 12px; color: var(--text-sub); line-height: 1.6; margin: 0; }
+
+/* ============ シート共通（.ob-root の内側に重ねる） ============ */
+.ob-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 90;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-base) var(--ease-out);
+}
+.ob-overlay.visible { opacity: 1; pointer-events: auto; }
+
+.ob-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: transform var(--t-base) var(--ease-out);
+  box-sizing: border-box;
+}
+/* 下から出るシート */
+.ob-sheet--bottom {
+  bottom: 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding: 28px 24px calc(28px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transform: translateY(100%);
+}
+.ob-sheet--bottom.open { transform: translateY(0); }
+/* 全画面のシート */
+.ob-sheet--full {
+  top: 0;
+  bottom: 0;
+  background: var(--bg);
+  border-radius: 0;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  transform: translateY(100%);
+}
+.ob-sheet--full.open { transform: translateY(0); }
+
+/* 確認シート */
+.ob-confirm-title { font-size: 22px; font-weight: 900; margin: 0; }
+.ob-confirm-warn { font-size: 15px; color: var(--text-sub); line-height: 1.6; margin: 0; }
+
+/* 現況シート */
+.ob-sheet-head { display: flex; align-items: baseline; justify-content: space-between; }
+.ob-sheet-title { font-size: 22px; font-weight: 900; margin: 0; }
+.ob-sheet-sub { font-size: 13px; color: var(--text-sub); }
+.ob-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.ob-status-detail { font-size: 15px; font-weight: 700; margin: 0; }
+.ob-status-card .ob-stripe { height: 12px; }
+.ob-score-row { display: flex; justify-content: space-between; }
+.ob-score { display: flex; align-items: baseline; gap: 4px; }
+.ob-score--right { flex-direction: row-reverse; }
+.ob-score-num { font-size: 18px; font-weight: 600; }
+.ob-score-label { font-size: 13px; color: var(--text-sub); }
+.ob-mini-wrap { background: var(--surface); border-radius: 12px; padding: 8px; }
+.ob-status-sheet .ob-btn--ghost { margin-top: auto; }
+
+/* 現況シートの小さなマス目 */
+.ob-mini-board { display: grid; gap: 2px; width: 100%; }
+.ob-mini-cell { aspect-ratio: 1; border-radius: 2px; background: var(--cell-empty); }
+.ob-mini-cell.is-a { background: var(--team-a); }
+.ob-mini-cell.is-b { background: var(--team-b); }
+.ob-mini-cell.is-base { opacity: 0.6; }

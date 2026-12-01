@@ -17,6 +17,7 @@ export type Member = {
   team_id: string;
   role: "member" | "admin";
   github_login: string;
+  joined_at: string; // ISO 8601。人数補正（calcTeamMultiplier）の計算に使う
 };
 
 export type ResultOk = { ok: true };
@@ -39,6 +40,10 @@ export interface Store {
   loadEvents(seasonId: number): Promise<{ logs: LogEvent[]; moves: MoveEvent[] }>;
   registerLog(record: FlightRecord): Promise<Result>;
   claim(cellKey: string): Promise<Result>;
+  // ミサイル：相手のマスを撃つ。シールド：自分のマスを守る。
+  // claim と同じく操作を1件保存するだけ。可否と結果は engine の replay が判定する。
+  missile(cellKey: string): Promise<Result>;
+  shield(cellKey: string): Promise<Result>;
   subscribe(seasonId: number, onChange: () => void): () => void;
   voidLog(logId: string, reason: string): Promise<Result>;
 }

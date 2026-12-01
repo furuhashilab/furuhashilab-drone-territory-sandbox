@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -10,6 +10,13 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium-390px", use: { browserName: "chromium" } },
+    // WebKit + iPhone 15 の実機相当設定（ui-design.md 6章の確認項目）
+    {
+      name: "webkit-iphone15",
+      use: {
+        ...devices["iPhone 15"],
+      },
+    },
   ],
   webServer: {
     command: "npm run dev -- --port 5173 --bypass-lock",

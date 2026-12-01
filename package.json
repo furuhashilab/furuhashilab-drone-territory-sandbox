@@ -10,7 +10,8 @@
     "test": "vitest run",
     "lint": "eslint src tests",
     "check": "tsc --noEmit && eslint src tests && vitest run && vite build",
-    "tunnel": "cloudflared tunnel --url http://localhost:5173"
+    "tunnel": "cloudflared tunnel --url http://localhost:5173",
+    "deploy": "npm run build && vercel --prod"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

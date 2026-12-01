@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>名前を決める</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=Outfit:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8FC0F0}
+input::placeholder{color:#6B7787}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; background: #0B0F14; color: #F2F5F8; font-family: 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Sans', sans-serif; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 18px">
+
+  <div style="display: flex; align-items: center; gap: 12px">
+    <a href="Team.dc.html" aria-label="チーム選びに戻る" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: #151B23; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2F5F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #C9D2DD"><span style="width: 10px; height: 10px; border-radius: 50%; background: #378ADD"></span>Team A に参加</span>
+  </div>
+
+  <h1 style="margin: 4px 0 0; font-size: 28px; line-height: 1.3; font-weight: 900">あなたの名前を<br>決めてください</h1>
+  <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #C9D2DD">チームのメンバーに表示されます。本名でもニックネームでもOKです。</p>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <label for="nm" style="font-size: 13px; color: #A8B3C1">表示名</label>
+    <input id="nm" type="text" maxlength="12" value="ハヤト" placeholder="例：ソラ" autocomplete="off" onInput="{{onName}}" style="height: 60px; box-sizing: border-box; padding: 0 18px; border-radius: 16px; border: 2px solid #378ADD; background: #151B23; color: #F2F5F8; font-family: inherit; font-size: 22px; font-weight: 700; outline: none">
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #8B97A6"><span>{{hint}}</span><span><span style="font-family: Outfit, sans-serif">{{count}}</span> / 12文字</span></div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: #151B23">
+    <span style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: #378ADD; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900">{{initial}}</span>
+    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+      <span style="font-size: 12px; color: #8B97A6">こう表示されます</span>
+      <span style="font-size: 16px; font-weight: 700">{{shown}}<span style="font-weight: 400; color: #A8B3C1">　・Team A</span></span>
+    </div>
+  </div>
+
+  <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #8B97A6">名前は、あとから設定で変えられます。（チームは変えられません）</p>
+
+  <a href="Home.dc.html" style="{{btn}}">この名前ではじめる</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { name: 'ハヤト' };
+  }
+  renderVals() {
+    var self = this;
+    var n = (this.state.name || '').trim();
+    var ok = n.length > 0;
+    return {
+      onName: function (e) { self.setState({ name: e.target.value }); },
+      count: n.length,
+      hint: ok ? '' : '名前を入力してください',
+      shown: ok ? n : '（未入力）',
+      initial: ok ? n.charAt(0) : '?',
+      btn: 'margin-top: auto; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 17px; font-weight: 700; text-decoration: none; background: ' + (ok ? '#378ADD' : '#2A3442') + '; color: ' + (ok ? '#FFFFFF' : '#6B7787') + '; pointer-events: ' + (ok ? 'auto' : 'none')
+    };
+  }
+}
+</script>
+</body>
+</html>
