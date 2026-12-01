@@ -203,28 +203,29 @@ describe("人数ベースの倍率（calcTeamMultiplier）", () => {
   });
 });
 
-describe("チームに参加する前の飛行は 0pt（参加日の0時JST基準）", () => {
+describe("チームに参加する前の飛行（countPreJoinFlights）", () => {
   // 本人判定に id が要るので、ここでは id つきの MemberJoin を使う。
-  it("参加日の前日の飛行は0pt、参加日の0時以降（参加時刻より前でも）は数える", () => {
-    // 本人 u1 は 2026-06-10T09:00Z（JST 18:00、参加日 = 2026-06-10）に参加。
-    const members: MemberJoin[] = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
-    // 前日（JST 2026-06-09）の飛行 → 0pt
-    const prevDay = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-09T05:00:00Z" });
-    // 参加日（JST 2026-06-10）の、参加時刻（09:00Z）より前（01:00Z = JST 10:00）の飛行 → 数える
-    const joinDayEarly = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-10T01:00:00Z" });
+  // 本人 u1 は 2026-06-10T09:00Z（JST 18:00、参加日 = 2026-06-10）に参加。
+  const members: MemberJoin[] = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
+  // 前日（JST 2026-06-09）の飛行
+  const prevDay = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-09T05:00:00Z" });
+  // 参加日（JST 2026-06-10）の、参加時刻（09:00Z）より前（01:00Z = JST 10:00）の飛行
+  const joinDayEarly = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-10T01:00:00Z" });
+
+  it("既定（countPreJoinFlights=true）では参加前の飛行もシーズン内なら数える", () => {
+    // 2026-12-01 のチーム方針。点になる関門はシーズン期間だけ（入会日の線はなし）。
     const state = replay(b9f, BASE_SEASON, TEAMS, [prevDay, joinDayEarly], [], members);
+    expect(state.points.A).toBe(25 + 15 + 15); // 前日分・参加日分の両方が入る
+    expect(state.perLog[prevDay.id].earnedPoints).toBe(15);
+  });
+
+  it("countPreJoinFlights=false なら参加前日は0pt、参加日の0時以降は数える", () => {
+    const rules: Rules = { ...DEFAULT_RULES, countPreJoinFlights: false };
+    const season = { ...BASE_SEASON, rules };
+    const state = replay(b9f, season, TEAMS, [prevDay, joinDayEarly], [], members);
     expect(state.points.A).toBe(25 + 15); // 前日分は0pt、参加日分の15分だけ入る
     expect(state.perLog[prevDay.id].earnedPoints).toBe(0);
     expect(state.perLog[joinDayEarly.id].earnedPoints).toBe(15);
-  });
-
-  it("設定 countPreJoinFlights=true なら参加前でも数える", () => {
-    const rules: Rules = { ...DEFAULT_RULES, countPreJoinFlights: true };
-    const season = { ...BASE_SEASON, rules };
-    const members: MemberJoin[] = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
-    const prevDay = makeLog({ user_id: "u1", team_id: "A", duration_sec: 15 * 60, started_at: "2026-06-09T05:00:00Z" });
-    const state = replay(b9f, season, TEAMS, [prevDay], [], members);
-    expect(state.points.A).toBe(25 + 15); // 参加前でも数える設定
   });
 });
 

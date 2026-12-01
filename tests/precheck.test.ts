@@ -74,9 +74,19 @@ describe("precheckLog: チームに参加する前の飛行", () => {
   // 本人 u1 は 2026-06-10T09:00Z（JST 18:00、参加日 = 2026-06-10）に参加。
   const members = [{ id: "u1", team_id: "A", joined_at: "2026-06-10T09:00:00Z" }];
 
-  it("参加日の前日の飛行はブロックされ before_join になる", () => {
+  it("既定（countPreJoinFlights=true）では参加前日の飛行も登録でき点が入る", () => {
+    // 2026-12-01 のチーム方針で、点になる関門はシーズン期間だけにした（入会日の線はなし）。
     const record = makeRecord({ started_at: "2026-06-09T05:00:00Z", ended_at: "2026-06-09T05:15:00Z" });
     const result = precheckLog(record, "u1", "A", BASE_SEASON, TEAMS, [], emptyState, DEFAULT_RULES, members);
+    expect(result.canRegister).toBe(true);
+    expect(result.beforeJoin).toBe(false);
+    expect(result.earnedPoints).toBe(15);
+  });
+
+  it("countPreJoinFlights=false なら参加日の前日はブロックされ before_join になる", () => {
+    const rules = { ...DEFAULT_RULES, countPreJoinFlights: false };
+    const record = makeRecord({ started_at: "2026-06-09T05:00:00Z", ended_at: "2026-06-09T05:15:00Z" });
+    const result = precheckLog(record, "u1", "A", BASE_SEASON, TEAMS, [], emptyState, rules, members);
     expect(result.canRegister).toBe(false);
     expect(result.reason).toBe("before_join");
     expect(result.beforeJoin).toBe(true);
