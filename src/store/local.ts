@@ -7,6 +7,7 @@ import type { Store, Me, Member, Result } from "./types";
 import type { FlightRecord } from "../flightlog/types";
 import type { LogEvent, MoveEvent, MoveAction, Season, Team } from "../game/engine";
 import { DEFAULT_RULES } from "../game/rules";
+import { SEASON_STARTS_AT, SEASON_ENDS_AT } from "../config/settings";
 import { getMe as getMyMember, listMembers } from "./me";
 
 // 人数補正は固定値ではなく人数から計算する（engine の calcTeamMultiplier）。
@@ -16,11 +17,13 @@ const DEMO_TEAMS: Team[] = [
   { id: "B", name: "Team B", color: "#D85A30" },
 ];
 
+// シーズンの開始・終了は settings.ts の1か所（SEASON_STARTS_AT / SEASON_ENDS_AT）を正とする。
+// ここでベタ書きすると二重管理になり、ホームの期間表示（home.ts）とズレるため、必ず定数を使う。
 const DEMO_SEASON: Season = {
   id: 1,
   name: "デモシーズン",
-  starts_at: "2026-01-01T00:00:00Z",
-  ends_at: "2027-12-31T23:59:59Z",
+  starts_at: SEASON_STARTS_AT,
+  ends_at: SEASON_ENDS_AT,
   board_id: "b9f",
   rules: DEFAULT_RULES,
 };
